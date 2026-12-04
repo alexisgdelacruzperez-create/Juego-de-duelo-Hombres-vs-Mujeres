@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Duelo Familiar" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="pwaIconLink" rel="icon" type="image/svg+xml" />
+  <link id="appleIconLink" rel="apple-touch-icon" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <title>Gran Duelo Familiar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configuración de Tailwind CSS con tema oscuro tipo OLED y fuente Inter
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            oled: {
+              bg: '#09090b',
+              panel: '#121216',
+              card: '#18181f',
+              border: '#272732'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Evita destellos táctiles y controla el desbordamiento horizontal */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      overflow-x: hidden;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-oled-bg text-zinc-100 font-sans antialiased selection:bg-amber-400 selection:text-zinc-950">
+
+  <!-- PANTALLA DE INICIO: AGREGAR PARTICIPANTES Y BOTON INICIAR -->
+  <section id="setupScreen" class="min-h-screen max-w-5xl mx-auto px-4 py-6 sm:py-8 flex flex-col justify-between gap-6">
+    <div class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-oled-border pb-5">
+        <div>
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">Gran Duelo Familiar</h1>
+          <p class="text-sm text-zinc-400 mt-1">Agrega participantes de forma manual y presiona <span class="text-emerald-400 font-bold">INICIAR</span> para comenzar.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
+          <button id="installPwaBtn" type="button" onclick="promptInstallPWA()"
+            class="hidden px-5 py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-zinc-950 font-black text-base tracking-wide shadow-lg shadow-amber-400/20 transition">
+            Instalar App
+          </button>
+          <button type="button" onclick="startGame()"
+            class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-zinc-950 font-black text-lg tracking-wide shadow-lg shadow-emerald-500/20 transition">
+            INICIAR
+          </button>
+        </div>
+      </div>
+
+      <!-- Formulario manual para agregar participante -->
+      <form onsubmit="addManualPlayer(event)" class="rounded-3xl bg-oled-panel border border-oled-border p-4 sm:p-5">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-6">
+            <label for="newPlayerName" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Nombre del participante</label>
+            <input id="newPlayerName" type="text" required placeholder="Ej. Carlos, Sofía..."
+              class="w-full rounded-xl bg-oled-bg border border-oled-border focus:border-emerald-400 focus:outline-none px-4 py-3 text-base font-semibold text-white placeholder-zinc-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="newPlayerGender" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Género</label>
+            <select id="newPlayerGender"
+              class="w-full rounded-xl bg-oled-bg border border-oled-border focus:border-emerald-400 focus:outline-none px-4 py-3 text-base font-bold text-white">
+              <option value="M">Hombre</option>
+              <option value="F">Mujer</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3 flex items-end">
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-zinc-950 font-black text-base transition">
+              + Agregar
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Lista de participantes registrados -->
+      <div class="rounded-3xl bg-oled-panel border border-oled-border p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-black uppercase tracking-wider text-zinc-200">
+            Participantes (<span id="setupPlayersCount" class="text-emerald-400">0</span>)
+          </h2>
+          <button type="button" onclick="resetDefaultPlayers()"
+            class="px-3 py-1.5 rounded-xl bg-oled-card hover:bg-zinc-800 border border-oled-border text-xs font-bold text-zinc-300 transition">
+            Restaurar lista base
+          </button>
+        </div>
+
+        <div id="setupPlayersList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <footer class="text-center text-xs text-zinc-500 pt-2">
+      20s por turno • 5s de robo para el género opuesto • Puntos guardados en este dispositivo
+    </footer>
+  </section>
+
+  <!-- PANTALLA DE JUEGO -->
+  <section id="gameScreen" class="hidden min-h-screen max-w-6xl mx-auto px-4 py-4 sm:py-6 flex flex-col gap-4">
+    <!-- Encabezado con marcadores por género, temporizador y controles -->
+    <header class="rounded-3xl bg-oled-panel border border-oled-border p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" onclick="backToSetup()"
+          class="px-3.5 py-2 rounded-xl bg-oled-card hover:bg-zinc-800 border border-oled-border text-xs font-extrabold text-zinc-300 transition">
+          ← Participantes
+        </button>
+
+        <div class="flex items-center gap-2 rounded-2xl bg-sky-950/40 border border-sky-500/35 px-3.5 py-2">
+          <span class="text-xs font-black uppercase tracking-wider text-sky-300">Hombres</span>
+          <span id="menTeamScore" class="text-xl font-black text-white tabular-nums">0</span>
+        </div>
+
+        <div class="flex items-center gap-2 rounded-2xl bg-fuchsia-950/40 border border-fuchsia-500/35 px-3.5 py-2">
+          <span class="text-xs font-black uppercase tracking-wider text-fuchsia-300">Mujeres</span>
+          <span id="womenTeamScore" class="text-xl font-black text-white tabular-nums">0</span>
+        </div>
+      </div>
+
+      <!-- Temporizador -->
+      <div class="flex items-center gap-3 min-w-[180px]">
+        <div class="flex-1">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            <span id="timerPhaseLabel">Tiempo (20s)</span>
+            <span id="timerDisplay" class="text-xl sm:text-2xl font-black tabular-nums text-emerald-300">20s</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-zinc-900 overflow-hidden border border-oled-border">
+            <div id="timerBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Cuerpo principal: Tarjeta de pregunta a la izquierda + Marcador en vivo a la derecha -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start flex-1">
+      <!-- Tarjeta activa de pregunta -->
+      <main id="activeCardArea" class="lg:col-span-7 rounded-3xl bg-oled-panel border border-oled-border p-5 sm:p-7 flex flex-col justify-between gap-6 min-h-[380px] animate-pop">
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="questionForBox"
+              class="inline-flex items-center px-4 py-2 rounded-2xl bg-amber-400/15 border border-amber-400/40 text-amber-300 font-black text-base sm:text-xl">
+              Pregunta
+            </div>
+            <span id="questionCategoryBadge"
+              class="px-3 py-1 rounded-xl bg-oled-card border border-oled-border text-xs font-extrabold uppercase tracking-wider text-zinc-300">
+              Categoría
+            </span>
+          </div>
+
+          <h2 id="questionText" class="text-xl sm:text-3xl font-extrabold leading-snug text-white pt-2">
+            Cargando pregunta...
+          </h2>
+
+          <!-- Caja de respuesta oculta hasta revelar -->
+          <div id="answerBox" class="hidden rounded-2xl bg-emerald-950/35 border border-emerald-500/40 p-4 sm:p-5 space-y-1">
+            <div class="text-xs font-black uppercase tracking-wider text-emerald-400">Respuesta</div>
+            <div id="answerText" class="text-lg sm:text-2xl font-bold text-emerald-100"></div>
+          </div>
+        </div>
+
+        <!-- Controles inferiores de la tarjeta -->
+        <div class="pt-2">
+          <button id="revealAnswerBtn" type="button" onclick="revealAnswer()"
+            class="w-full py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-zinc-950 font-black text-lg tracking-wide transition">
+            Revelar respuesta
+          </button>
+
+          <div id="postRevealActions" class="hidden grid-cols-2 gap-3">
+            <button type="button" onclick="handleAnswerResult(true)"
+              class="py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-zinc-950 font-black text-lg tracking-wide transition">
+              Bien
+            </button>
+            <button type="button" onclick="handleAnswerResult(false)"
+              class="py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white font-black text-lg tracking-wide transition">
+              Mal
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Panel derecho: Marcador individual en vivo -->
+      <aside class="lg:col-span-5 rounded-3xl bg-oled-panel border border-oled-border p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-black uppercase tracking-wider text-zinc-300">
+            Puntos (<span id="livePlayersCount" class="text-amber-400">0</span>)
+          </h3>
+          <input id="playerSearchInput" type="text" oninput="renderLivePlayers()" placeholder="Buscar nombre..."
+            class="w-40 sm:w-48 rounded-xl bg-oled-bg border border-oled-border focus:border-amber-400 focus:outline-none px-3 py-1.5 text-xs font-semibold text-white placeholder-zinc-500" />
+        </div>
+        <p class="text-[11px] text-zinc-400">Toca un nombre para asignar a quién se le suma el punto al marcar <span class="text-emerald-400 font-bold">Bien</span>, o usa <span class="text-zinc-200 font-bold">-1 / +1</span>.</p>
+        <div id="livePlayersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[540px] overflow-y-auto pr-1"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Banner central de robo para el género opuesto (5 segundos) -->
+  <div id="stealBannerOverlay" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="stealBannerCard" class="w-full max-w-xl rounded-3xl p-6 sm:p-8 text-center border-2 shadow-2xl">
+      <div class="text-xs sm:text-sm font-black uppercase tracking-widest mb-2 opacity-90">¡Tiempo agotado! Turno de robo</div>
+      <div id="stealBannerMessage" class="text-2xl sm:text-4xl font-black leading-tight mb-3"></div>
+      <div id="stealBannerSub" class="text-sm sm:text-base font-semibold opacity-85">El conteo de 5 segundos iniciará al cerrar este aviso...</div>
+    </div>
+  </div>
+
+  <!-- Animaciones de celebración al acertar según el género -->
+  <div id="celebrationOverlay" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 bg-pink-500/20">
+    <div id="maleCelebrationBox" class="hidden rounded-3xl bg-zinc-950/95 border-2 border-amber-400 px-8 py-7 text-center shadow-2xl">
+      <div class="text-6xl sm:text-7xl mb-2 animate-bounce">🦍</div>
+      <div id="maleCelebrationTitle" class="text-xl sm:text-3xl font-black text-amber-300 uppercase tracking-wide">¡Pecho alardeando!</div>
+      <div id="maleCelebrationName" class="text-lg sm:text-xl font-bold text-white mt-1"></div>
+    </div>
+    <div id="femaleCelebrationBox" class="hidden rounded-3xl bg-pink-950/95 border-2 border-pink-300 px-8 py-7 text-center shadow-2xl ring-8 ring-pink-400/40">
+      <div class="text-6xl sm:text-7xl mb-2 animate-pulse">✨💖✨</div>
+      <div id="femaleCelebrationTitle" class="text-xl sm:text-3xl font-black text-pink-200 uppercase tracking-wide">¡Brillo y estilo!</div>
+      <div id="femaleCelebrationName" class="text-lg sm:text-xl font-bold text-white mt-1"></div>
+    </div>
+  </div>
+
+  <!-- Cartel rojo cuando la respuesta es incorrecta -->
+  <div id="wrongOverlay" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 bg-rose-950/55 backdrop-blur-xs">
+    <div class="w-full max-w-xl rounded-3xl bg-rose-700 border-2 border-rose-300 px-8 py-7 text-center shadow-2xl ring-8 ring-rose-500/40 animate-pop">
+      <div class="text-xs sm:text-sm font-black uppercase tracking-widest text-rose-200 mb-2">¡Respuesta incorrecta!</div>
+      <div id="wrongPhraseText" class="text-2xl sm:text-4xl font-black text-white uppercase tracking-wide leading-tight">¡Paaahh fuera!</div>
+      <div id="wrongPlayerName" class="text-base sm:text-lg font-bold text-rose-100 mt-2"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gran_duelo_familiar_v1';
+
+    // Jugadores iniciales por defecto
+    const DEFAULT_PLAYERS = [
+      { id: 1, name: 'Massiel', gender: 'F', score: 0 },
+      { id: 2, name: 'Gabriel', gender: 'M', score: 0 },
+      { id: 3, name: 'Angel', gender: 'M', score: 0 },
+      { id: 4, name: 'Yorkiry', gender: 'F', score: 0 },
+      { id: 5, name: 'Kelvin', gender: 'M', score: 0 },
+      { id: 6, name: 'Anthony', gender: 'M', score: 0 },
+      { id: 7, name: 'Nohely', gender: 'F', score: 0 },
+      { id: 8, name: 'Arnold', gender: 'M', score: 0 },
+      { id: 9, name: 'Rocio', gender: 'F', score: 0 },
+      { id: 10, name: 'Samil', gender: 'F', score: 0 },
+      { id: 11, name: 'Alexis', gender: 'M', score: 0 },
+      { id: 12, name: 'Franchesca', gender: 'F', score: 0 },
+      { id: 13, name: 'Sadel', gender: 'M', score: 0 },
+      { id: 14, name: 'Anny', gender: 'F', score: 0 }
+    ];
+
+    // Banco completo de 84 preguntas divididas en 7 categorías
+    const QUESTION_BANK = {
+      'Bíblicos': [
+        { q: '¿Cuántos días y noches llovió durante el diluvio?', a: '40 días y 40 noches.' },
+        { q: '¿Quién construyó el arca para salvar a su familia y a los animales?', a: 'Noé.' },
+        { q: '¿En qué ciudad nació Jesús?', a: 'En Belén.' },
+        { q: '¿Quién fue tragado por un gran pez tras desobedecer?', a: 'Jonás.' },
+        { q: '¿Cuál era el secreto de la fuerza de Sansón?', a: 'Su cabello.' },
+        { q: '¿Cuántos discípulos eligió Jesús principalmente?', a: '12 discípulos.' },
+        { q: '¿Qué pastor derrotó al gigante Goliat con una honda y una piedra?', a: 'David.' },
+        { q: '¿Cómo se llamaba la madre de Jesús?', a: 'María.' },
+        { q: '¿En qué río fue bautizado Jesús?', a: 'En el río Jordán.' },
+        { q: '¿Cuál fue el primer milagro de Jesús en una boda?', a: 'Convertir el agua en vino.' },
+        { q: '¿Qué líder sacó al pueblo de Israel de Egipto?', a: 'Moisés.' },
+        { q: '¿Cuántas tablas trajo Moisés con los Diez Mandamientos?', a: 'Dos tablas.' }
+      ],
+      'Navideños': [
+        { q: '¿Cómo se llama el reno de nariz roja?', a: 'Rodolfo (Rudolph).' },
+        { q: '¿Qué tres regalos llevaron los Reyes Magos?', a: 'Oro, incienso y mirra.' },
+        { q: '¿En qué fecha se celebra comúnmente la Navidad?', a: 'El 25 de diciembre.' },
+        { q: '¿Quién entrega regalos vestido de rojo en el polo norte?', a: 'Santa Claus / Papá Noel.' },
+        { q: '¿Qué estrella guio a los magos hacia Jesús?', a: 'La estrella de Belén.' },
+        { q: '¿Qué figura suele ponerse en la punta del árbol navideño?', a: 'Una estrella o un ángel.' },
+        { q: '¿Cómo se llaman las canciones tradicionales de Navidad?', a: 'Villancicos.' },
+        { q: '¿Qué animal suele acompañar a los pastores y Reyes en el pesebre?', a: 'La mula, el buey, ovejas o camellos.' },
+        { q: '¿Qué bebida caliente especiada es clásica en Navidad?', a: 'Ponche o chocolate caliente.' },
+        { q: '¿Qué significa la Nochebuena?', a: 'La noche del 24 de diciembre, víspera de Navidad.' },
+        { q: '¿Qué color es el más tradicional junto al rojo en Navidad?', a: 'El verde.' },
+        { q: '¿En qué mes comienza oficialmente la época navideña?', a: 'En diciembre.' }
+      ],
+      'Nórdicos': [
+        { q: '¿Cómo se llama el famoso martillo que usa el dios Thor?', a: 'Mjölnir.' },
+        { q: '¿Qué poder controla principalmente el dios Thor?', a: 'El trueno y los rayos.' },
+        { q: '¿Cómo se llama el hermano adoptivo y travieso de Thor?', a: 'Loki.' },
+        { q: '¿Quién es el rey de los dioses nórdicos y padre de Thor?', a: 'Odín.' },
+        { q: '¿Cómo se llamaban los famosos guerreros y navegantes del norte de Europa?', a: 'Los vikingos.' },
+        { q: '¿Qué día de la semana en inglés ("Thursday") lleva el nombre en honor a Thor?', a: 'El jueves.' },
+        { q: '¿Cómo se llama el hogar celestial de los dioses en las historias de Thor?', a: 'Asgard.' },
+        { q: '¿Qué puente de colores conecta Asgard con la Tierra en la mitología y películas?', a: 'El puente arcoíris (Bifröst).' },
+        { q: '¿Cómo se llama el paraíso al que van los guerreros vikingos valientes?', a: 'Valhalla.' },
+        { q: '¿Qué animal gigantesco y mitológico habitaba los mares según las leyendas nórdicas?', a: 'El Kraken.' },
+        { q: '¿Cuántos ojos tiene el dios Odín?', a: 'Un solo ojo (lleva un parche en el otro).' },
+        { q: '¿Qué casco con alas o adornos suele asociarse en la cultura popular con Thor y los vikingos?', a: 'El casco alado de Thor.' }
+      ],
+      'Películas': [
+        { q: '¿Cómo se llama el león protagonista de El Rey León?', a: 'Simba.' },
+        { q: '¿Cómo se llama el tío de Simba que quiere el trono?', a: 'Scar.' },
+        { q: '¿En qué película un niño se queda solo en casa enfrentando ladrones?', a: 'Mi Pobre Angelito (Home Alone).' },
+        { q: '¿Cómo se llama el vaquero protagonista de Toy Story?', a: 'Woody.' },
+        { q: '¿Cómo se llama el guardián espacial de juguete amigo de Woody?', a: 'Buzz Lightyear.' },
+        { q: '¿De qué color es la pastilla que elige Neo para despertar en Matrix?', a: 'Roja.' },
+        { q: '¿Qué barco famoso choca con un iceberg en 1912?', a: 'El Titanic.' },
+        { q: '¿En qué película aparece un ogro verde llamado Shrek?', a: 'Shrek.' },
+        { q: '¿Cómo se llama el pez payaso que se pierde en el océano?', a: 'Nemo.' },
+        { q: '¿Qué superhéroe usa un escudo con una estrella y los colores de EE. UU.?', a: 'Capitán América.' },
+        { q: '¿Cómo se llama la princesa de hielo de Frozen?', a: 'Elsa.' },
+        { q: '¿Qué ratón cocina en una famosa película de Pixar?', a: 'Remy (en Ratatouille).' }
+      ],
+      'Actores': [
+        { q: '¿Qué actor interpreta a Jack Sparrow en Piratas del Caribe?', a: 'Johnny Depp.' },
+        { q: '¿Qué actor da vida a Iron Man / Tony Stark?', a: 'Robert Downey Jr.' },
+        { q: '¿Quién interpreta a Dominic Toretto en Rápidos y Furiosos?', a: 'Vin Diesel.' },
+        { q: '¿Qué actor protagonizó El Príncipe del Rap?', a: 'Will Smith.' },
+        { q: '¿Qué actriz interpreta a Wonder Woman (Mujer Maravilla)?', a: 'Gal Gadot.' },
+        { q: '¿Qué actor es famoso por decir "Volveré" en Terminator?', a: 'Arnold Schwarzenegger.' },
+        { q: '¿Qué actor interpreta a Thor en las películas de Marvel?', a: 'Chris Hemsworth.' },
+        { q: '¿Qué actriz protagonizó Titanic junto a Leonardo DiCaprio?', a: 'Kate Winslet.' },
+        { q: '¿Qué actor interpreta a Spider-Man en el cine moderno de Marvel?', a: 'Tom Holland.' },
+        { q: '¿Qué actor interpreta a John Wick?', a: 'Keanu Reeves.' },
+        { q: '¿Qué actor interpreta a Batman en The Dark Knight?', a: 'Christian Bale.' },
+        { q: '¿Qué actriz interpreta a Hermione Granger en Harry Potter?', a: 'Emma Watson.' }
+      ],
+      'Mujeres para Hombres': [
+        { q: '¿Qué ocurre si hierves el arroz con demasiada agua?', a: 'Queda blando, pasado o apelmazado.' },
+        { q: '¿Qué sucede si olvidas el polvo de hornear en un bizcocho?', a: 'No sube y queda denso o aplastado.' },
+        { q: '¿Por qué conviene separar la ropa blanca de la de color al lavar?', a: 'Para evitar que se manchen o destiñan entre sí.' },
+        { q: '¿Cuál es la función principal de un acondicionador de cabello?', a: 'Suavizar, desenredar e hidratar la hebra.' },
+        { q: '¿Qué significa cocinar a fuego lento?', a: 'Usar calor suave y bajo para cocinar poco a poco sin quemar.' },
+        { q: '¿Para qué sirve un colador de malla fina en la cocina?', a: 'Para separar líquidos de sólidos o tamizar ingredientes secos.' },
+        { q: '¿Qué diferencia hay entre hervir y sofreír?', a: 'Hervir es cocinar en líquido burbujeante; sofreír es dorar con poco aceite.' },
+        { q: '¿Por qué no conviene meter ropa mojada de tinte oscuro junto a prendas claras?', a: 'Porque puede transferir color y mancharlas.' },
+        { q: '¿Para qué sirve una tabla de picar diferente para carnes crudas?', a: 'Para evitar la contaminación cruzada.' },
+        { q: '¿Qué pasa si dejas una sartén antiadherente a fuego altísimo vacía?', a: 'Puede dañarse el recubrimiento y desprender humo.' },
+        { q: '¿Qué ingrediente se usa comúnmente para espesar salsas o cremas?', a: 'Harina o maicena (fécula de maíz).' },
+        { q: '¿Por qué se recomienda leer las etiquetas de lavado de una prenda?', a: 'Para saber si admite agua caliente, secadora o lavado en seco.' }
+      ],
+      'Hombres para Mujeres': [
+        { q: '¿Qué significa que se encienda una luz roja de batería en el tablero?', a: 'Que el sistema de carga (como el alternador o batería) está fallando.' },
+        { q: '¿Para qué sirve la rueda de repuesto en un vehículo?', a: 'Para reemplazar temporalmente una goma ponchada o dañada.' },
+        { q: '¿Qué indica el velocímetro en un carro?', a: 'La velocidad a la que se mueve el vehículo.' },
+        { q: '¿Para qué sirve el freno de mano o estacionamiento?', a: 'Para mantener el carro inmóvil al estacionarlo, especialmente en pendientes.' },
+        { q: '¿Qué significa "4x4" en un vehículo?', a: 'Que la tracción puede enviarse a las cuatro ruedas.' },
+        { q: '¿En béisbol, cuántos strikes hacen un out?', a: 'Tres strikes.' },
+        { q: '¿En fútbol, cuántos jugadores por equipo están normalmente en cancha?', a: '11 jugadores.' },
+        { q: '¿Para qué sirve un nivel de burbuja al colgar un cuadro?', a: 'Para comprobar que quede recto y horizontal.' },
+        { q: '¿Qué hace un desarmador o destornillador?', a: 'Aprieta o afloja tornillos.' },
+        { q: '¿Para qué sirve una cinta métrica o flexómetro?', a: 'Para medir longitudes o distancias.' },
+        { q: '¿Qué indica el medidor de combustible con la letra "E"?', a: 'Empty (vacío), que queda poca gasolina.' },
+        { q: '¿En baloncesto, cuántos puntos vale un tiro normal dentro del arco?', a: 'Dos puntos.' }
+      ]
+    };
+
+    const MALE_STEAL_MESSAGES = [
+      'Cualquier hombre pecho plateado que responda',
+      'Cualquier caballero de pelo en pecho que se anime',
+      'Cualquier campeón de la casa que robe este punto',
+      'Cualquier galán del equipo masculino que la sepa',
+      'Cualquier león de la manada que saque la cara ahora',
+      'Cualquier titán del grupo que salve a los hombres',
+      'Cualquier jefe de la casa que tenga la respuesta lista',
+      '¡Atención hombres! Que hable el más valiente del equipo'
+    ];
+
+    const FEMALE_STEAL_MESSAGES = [
+      'Cualquier hermosura que responda',
+      'Cualquier reina del equipo que robe este punto',
+      'Cualquier chula que tenga la respuesta',
+      'Cualquier dama que se luzca con este robo',
+      'Cualquier princesa brillante que resuelva esto ya',
+      'Cualquier mujer empoderada que se lleve ese punto',
+      'Cualquier estrella femenina que saque la cara ahora',
+      '¡Atención mujeres! Que hable cualquier belleza del grupo'
+    ];
+
+    const MALE_WIN_MESSAGES = [
+      '¡Pecho plateado alardeando!',
+      '¡Así se defiende el territorio!',
+      '¡Punto de puro músculo mental!',
+      '¡Ruja ese gorila campeón!',
+      '¡Punto pesado para los hombres!',
+      '¡Clase y potencia masculina!',
+      '¡Nadie lo tumba hoy!'
+    ];
+
+    const FEMALE_WIN_MESSAGES = [
+      '¡Brillo, elegancia y punto!',
+      '¡Diva total con esa respuesta!',
+      '¡Demostrando quién manda aquí!',
+      '¡Pura inteligencia y glamour!',
+      '¡Punto rosado bien ganado!',
+      '¡Arrasando con estilo femenino!',
+      '¡Imparable y brillante!'
+    ];
+
+    // Registro de 50 frases dominicanas sanas y jocosas para respuestas incorrectas
+    const WRONG_DOMINICAN_MESSAGES = [
+      '¡Váyase a dormir!',
+      '¡Paaahh fuera!',
+      '¡Váyase a fregar!',
+      '¡Te ponchaste mirando!',
+      '¡Hoy no viniste pa’ esto!',
+      '¡Mándalo pa’ la banca!',
+      '¡Se te cayó el internet mental!',
+      '¡Váyase a barrer el patio!',
+      '¡Cero a la izquierda en esta ronda!',
+      '¡Te quedaste en el aire!',
+      '¡Ni cerca estuviste!',
+      '¡Váyase a hacer un jugo de limón!',
+      '¡Eso fue un strike cantado!',
+      '¡Te fuiste en blanco!',
+      '¡Váyase a doblar ropa!',
+      '¡Te agarraron fuera de base!',
+      '¡Hoy estás mirando pa’ otro lado!',
+      '¡Esa respuesta se quedó en el colmado!',
+      '¡Te cogió la noche pensando!',
+      '¡Váyase a sacar la basura!',
+      '¡Ay mi madre, qué fallo!',
+      '¡Te fuiste de largo!',
+      '¡Esa bola se fue de foul!',
+      '¡Váyase a limpiar los zapatos!',
+      '¡Te faltó café hoy!',
+      '¡Quedaste frizado!',
+      '¡Esa no era ni por asomo!',
+      '¡Váyase a pelar plátanos!',
+      '¡Te poncharon sin tirar!',
+      '¡Hoy no es tu día de suerte!',
+      '¡Se te cruzaron los cables!',
+      '¡Váyase a regar las matas!',
+      '¡Eso cayó en el vacío!',
+      '¡Te quedaste patinando!',
+      '¡Váyase a ordenar su gaveta!',
+      '¡Fallo de campeonato!',
+      '¡Ni el VAR te salva esa!',
+      '¡Váyase a buscar un vaso de agua!',
+      '¡Esa respuesta cogió otro rumbo!',
+      '¡Te dormiste en los laureles!',
+      '¡Váyase a limpiar la mesa!',
+      '¡Out en primera base!',
+      '¡Hoy viniste de espectador!',
+      '¡Se te apagó el bombillo!',
+      '¡Váyase a tender la cama!',
+      '¡Eso fue un swing al aire!',
+      '¡Quedaste viendo lejos!',
+      '¡Váyase a picar ensalada!',
+      '¡Esa se fue por encima de la verja… pero de foul!',
+      '¡A estudiar pa’ la próxima ronda!'
+    ];
+
+    // Estado central de la partida
+    const state = {
+      players: [],
+      nextPlayerId: 15,
+      activeTurnPlayerId: null,
+      currentCategory: 'Bíblicos',
+      currentQuestion: null,
+      usedQuestions: {},
+      lastMaleStealIdx: -1,
+      lastFemaleStealIdx: -1,
+      lastMaleWinIdx: -1,
+      lastFemaleWinIdx: -1,
+      lastWrongIdx: -1,
+      timerSeconds: 20,
+      timerMax: 20,
+      timerRunning: false,
+      timerInterval: null,
+      isStealPhase: false,
+      stealGender: null,
+      stealTimeout: null,
+      celebrationTimeout: null,
+      wrongTimeout: null,
+      audioCtx: null
+    };
+
+    // Inicializa o reactiva el contexto de Web Audio tras interacción del usuario
+    function getAudioCtx() {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    // Reproduce efectos de sonido sintetizados (tick, alarma, acierto, fallo)
+    function playSound(type) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'tick') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'alarm') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.linearRampToValueAtTime(210, now + 0.35);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        } else if (type === 'correct') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.1);
+          osc.frequency.setValueAtTime(783.99, now + 0.2);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        } else if (type === 'wrong') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.setValueAtTime(140, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        }
+      } catch (err) {
+        // Ignorar errores de audio en navegadores restringidos
+      }
+    }
+
+    // Guarda jugadores y puntuaciones en localStorage
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          players: state.players,
+          nextPlayerId: state.nextPlayerId
+        }));
+      } catch (err) {
+        // Ignorar errores de almacenamiento
+      }
+    }
+
+    // Carga participantes guardados previamente si existen
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.players) && parsed.players.length > 0) {
+          state.players = parsed.players;
+          state.nextPlayerId = parsed.nextPlayerId || (parsed.players.length + 1);
+          return true;
+        }
+      } catch (err) {
+        // Usar lista por defecto
+      }
+      return false;
+    }
+
+    // Restaura la lista base de jugadores con puntuación en 0
+    function resetDefaultPlayers() {
+      state.players = DEFAULT_PLAYERS.map(p => ({ ...p }));
+      state.nextPlayerId = 15;
+      state.activeTurnPlayerId = null;
+      saveToStorage();
+      renderSetupPlayers();
+      renderLivePlayers();
+    }
+
+    // Carga inicial de jugadores al abrir la aplicación
+    function initApp() {
+      if (!loadFromStorage()) {
+        state.players = DEFAULT_PLAYERS.map(p => ({ ...p }));
+        state.nextPlayerId = 15;
+      }
+      renderSetupPlayers();
+      renderLivePlayers();
+    }
+
+    // Agrega un nuevo participante de forma manual desde el formulario
+    function addManualPlayer(event) {
+      if (event) event.preventDefault();
+      const nameInput = document.getElementById('newPlayerName');
+      const genderSelect = document.getElementById('newPlayerGender');
+      if (!nameInput || !genderSelect) return;
+
+      const cleanName = nameInput.value.trim();
+      if (!cleanName) return;
+
+      const gender = genderSelect.value === 'F' ? 'F' : 'M';
+      state.players.push({
+        id: state.nextPlayerId++,
+        name: cleanName,
+        gender,
+        score: 0
+      });
+
+      nameInput.value = '';
+      nameInput.focus();
+      saveToStorage();
+      renderSetupPlayers();
+      renderLivePlayers();
+    }
+
+    // Elimina un participante de la lista
+    function removePlayer(id) {
+      state.players = state.players.filter(p => p.id !== id);
+      if (state.activeTurnPlayerId === id) {
+        state.activeTurnPlayerId = null;
+      }
+      saveToStorage();
+      renderSetupPlayers();
+      renderLivePlayers();
+    }
+
+    // Renderiza los participantes en la pantalla inicial
+    function renderSetupPlayers() {
+      const listEl = document.getElementById('setupPlayersList');
+      const countEl = document.getElementById('setupPlayersCount');
+      if (countEl) countEl.textContent = state.players.length;
+      if (!listEl) return;
+
+      listEl.innerHTML = state.players.map(p => {
+        const isMen = p.gender === 'M';
+        return `
+          <div class="flex items-center justify-between gap-2 rounded-xl border ${isMen ? 'border-sky-500/30 bg-sky-950/25' : 'border-fuchsia-500/30 bg-fuchsia-950/25'} px-3 py-2">
+            <div class="min-w-0">
+              <span class="font-bold text-sm text-white truncate block">${escapeHtml(p.name)}</span>
+              <span class="text-[11px] font-bold ${isMen ? 'text-sky-300' : 'text-fuchsia-300'}">${isMen ? 'Hombre' : 'Mujer'}</span>
+            </div>
+            <button type="button" onclick="removePlayer(${p.id})"
+              class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-rose-950 text-zinc-400 hover:text-rose-300 border border-zinc-800 text-xs font-bold">
+              Quitar
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Cambia a la pantalla de juego e inicia el primer turno
+    function startGame() {
+      if (state.players.length === 0) return;
+      getAudioCtx();
+      document.getElementById('setupScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      renderLivePlayers();
+      drawNextRandomQuestion();
+    }
+
+    // Regresa a la pantalla de configuración de participantes
+    function backToSetup() {
+      pauseTimer();
+      hideStealBanner();
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('setupScreen').classList.remove('hidden');
+      renderSetupPlayers();
+    }
+
+    // Selecciona un jugador aleatorio (opcionalmente filtrado por género)
+    function pickRandomPlayer(genderFilter = null) {
+      const pool = genderFilter
+        ? state.players.filter(p => p.gender === genderFilter)
+        : state.players;
+      if (!pool.length) return state.players[0] || null;
+      const idx = Math.floor(Math.random() * pool.length);
+      return pool[idx];
+    }
+
+    // Elige una categoría válida y una pregunta sin repetir hasta agotar la categoría
+    function pickQuestionForPlayer(player) {
+      let categories = Object.keys(QUESTION_BANK);
+      if (player && player.gender === 'M') {
+        categories = categories.filter(c => c !== 'Hombres para Mujeres');
+      } else if (player && player.gender === 'F') {
+        categories = categories.filter(c => c !== 'Mujeres para Hombres');
+      }
+
+      const chosenCategory = categories[Math.floor(Math.random() * categories.length)] || 'Bíblicos';
+      const questions = QUESTION_BANK[chosenCategory] || [];
+      if (!state.usedQuestions[chosenCategory]) {
+        state.usedQuestions[chosenCategory] = new Set();
+      }
+      if (state.usedQuestions[chosenCategory].size >= questions.length) {
+        state.usedQuestions[chosenCategory].clear();
+      }
+
+      const availableIndices = questions
+        .map((_, i) => i)
+        .filter(i => !state.usedQuestions[chosenCategory].has(i));
+
+      const qIdx = availableIndices[Math.floor(Math.random() * availableIndices.length)] ?? 0;
+      state.usedQuestions[chosenCategory].add(qIdx);
+
+      return { category: chosenCategory, item: questions[qIdx] };
+    }
+
+    // Prepara la siguiente pregunta y reinicia el cronómetro de 20 segundos
+    function drawNextRandomQuestion() {
+      pauseTimer();
+      hideStealBanner();
+      state.isStealPhase = false;
+      state.stealGender = null;
+
+      const player = pickRandomPlayer(null);
+      state.activeTurnPlayerId = player ? player.id : null;
+
+      const { category, item } = pickQuestionForPlayer(player);
+      state.currentCategory = category;
+      state.currentQuestion = item;
+
+      const forBox = document.getElementById('questionForBox');
+      const catBadge = document.getElementById('questionCategoryBadge');
+      const qText = document.getElementById('questionText');
+      const aBox = document.getElementById('answerBox');
+      const aText = document.getElementById('answerText');
+      const revealBtn = document.getElementById('revealAnswerBtn');
+      const actionsRow = document.getElementById('postRevealActions');
+
+      if (forBox) {
+        forBox.textContent = player ? `Pregunta para ${player.name}` : 'Pregunta';
+      }
+      if (catBadge) {
+        catBadge.textContent = category;
+      }
+      if (qText) {
+        qText.textContent = item ? item.q : '';
+      }
+      if (aText) {
+        aText.textContent = item ? item.a : '';
+      }
+      if (aBox) {
+        aBox.classList.add('hidden');
+      }
+      if (revealBtn) {
+        revealBtn.classList.remove('hidden');
+      }
+      if (actionsRow) {
+        actionsRow.classList.add('hidden');
+        actionsRow.classList.remove('grid');
+      }
+
+      renderLivePlayers();
+
+      state.timerMax = 20;
+      state.timerSeconds = 20;
+      startTimer();
+    }
+
+    // Activa la fase de robo para el género opuesto al agotarse los 20 segundos
+    function activateOppositeGenderSteal() {
+      playSound('alarm');
+      const currentPlayer = state.players.find(p => p.id === state.activeTurnPlayerId);
+      const oppositeGender = currentPlayer && currentPlayer.gender === 'M' ? 'F' : 'M';
+      const stealCandidate = pickRandomPlayer(oppositeGender);
+
+      state.isStealPhase = true;
+      state.stealGender = oppositeGender;
+      if (stealCandidate) {
+        state.activeTurnPlayerId = stealCandidate.id;
+      }
+
+      const forBox = document.getElementById('questionForBox');
+      if (forBox) {
+        forBox.textContent = oppositeGender === 'M'
+          ? 'Robo para los Hombres (5s)'
+          : 'Robo para las Mujeres (5s)';
+      }
+
+      renderLivePlayers();
+      showStealBanner(oppositeGender);
+    }
+
+    // Selecciona una frase de un arreglo evitando repetir exactamente la anterior
+    function pickNonRepeatingPhrase(list, lastIndexKey) {
+      if (!list || list.length === 0) return '';
+      if (list.length === 1) return list[0];
+      let idx = Math.floor(Math.random() * list.length);
+      if (idx === state[lastIndexKey]) {
+        idx = (idx + 1) % list.length;
+      }
+      state[lastIndexKey] = idx;
+      return list[idx];
+    }
+
+    // Muestra el cartel de robo durante 4.4s y luego inicia el conteo de 5s
+    function showStealBanner(gender) {
+      clearTimeout(state.stealTimeout);
+      const overlay = document.getElementById('stealBannerOverlay');
+      const card = document.getElementById('stealBannerCard');
+      const msgEl = document.getElementById('stealBannerMessage');
+      if (!overlay || !card || !msgEl) return;
+
+      if (gender === 'M') {
+        const phrase = pickNonRepeatingPhrase(MALE_STEAL_MESSAGES, 'lastMaleStealIdx');
+        msgEl.textContent = phrase;
+        card.className = 'w-full max-w-xl rounded-3xl p-6 sm:p-8 text-center border-2 shadow-2xl bg-sky-950 border-sky-400 text-sky-100';
+      } else {
+        const phrase = pickNonRepeatingPhrase(FEMALE_STEAL_MESSAGES, 'lastFemaleStealIdx');
+        msgEl.textContent = phrase;
+        card.className = 'w-full max-w-xl rounded-3xl p-6 sm:p-8 text-center border-2 shadow-2xl bg-pink-200 border-pink-400 text-pink-950';
+      }
+
+      overlay.classList.remove('hidden');
+
+      state.stealTimeout = setTimeout(() => {
+        hideStealBanner();
+        state.timerMax = 5;
+        state.timerSeconds = 5;
+        startTimer();
+      }, 4400);
+    }
+
+    // Oculta el banner de robo
+    function hideStealBanner() {
+      clearTimeout(state.stealTimeout);
+      const overlay = document.getElementById('stealBannerOverlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    // Marca manualmente a un jugador como el jugador en turno activo
+    function selectActiveTurnPlayer(id) {
+      state.activeTurnPlayerId = id;
+      renderLivePlayers();
+    }
+
+    // Muestra la respuesta oculta y habilita los botones Bien / Mal
+    function revealAnswer() {
+      pauseTimer();
+      const aBox = document.getElementById('answerBox');
+      const revealBtn = document.getElementById('revealAnswerBtn');
+      const actionsRow = document.getElementById('postRevealActions');
+
+      if (aBox) aBox.classList.remove('hidden');
+      if (revealBtn) revealBtn.classList.add('hidden');
+      if (actionsRow) {
+        actionsRow.classList.remove('hidden');
+        actionsRow.classList.add('grid');
+      }
+    }
+
+    // Procesa el resultado Bien o Mal y avanza a la siguiente pregunta
+    function handleAnswerResult(isCorrect) {
+      pauseTimer();
+      hideStealBanner();
+
+      const activePlayer = state.players.find(p => p.id === state.activeTurnPlayerId);
+      if (isCorrect) {
+        playSound('correct');
+        if (activePlayer) {
+          activePlayer.score += 1;
+          saveToStorage();
+          renderLivePlayers();
+          triggerGenderCelebration(activePlayer.gender, activePlayer.name);
+        }
+      } else {
+        playSound('wrong');
+        triggerWrongMessage(activePlayer ? activePlayer.name : '');
+      }
+
+      const delay = isCorrect && activePlayer ? 3500 : 2800;
+      setTimeout(() => {
+        drawNextRandomQuestion();
+      }, delay);
+    }
+
+    // Muestra el cartel rojo con una frase dominicana cuando la respuesta es incorrecta
+    function triggerWrongMessage(playerName) {
+      clearTimeout(state.wrongTimeout);
+      const overlay = document.getElementById('wrongOverlay');
+      const phraseEl = document.getElementById('wrongPhraseText');
+      const nameEl = document.getElementById('wrongPlayerName');
+      if (!overlay || !phraseEl) return;
+
+      phraseEl.textContent = pickNonRepeatingPhrase(WRONG_DOMINICAN_MESSAGES, 'lastWrongIdx');
+      if (nameEl) {
+        nameEl.textContent = playerName ? `Turno de ${playerName}` : '';
+      }
+      overlay.classList.remove('hidden');
+
+      state.wrongTimeout = setTimeout(() => {
+        overlay.classList.add('hidden');
+      }, 2800);
+    }
+
+    // Muestra la animación de celebración según el género del jugador que acertó
+    function triggerGenderCelebration(gender, playerName) {
+      clearTimeout(state.celebrationTimeout);
+      const overlay = document.getElementById('celebrationOverlay');
+      const maleBox = document.getElementById('maleCelebrationBox');
+      const femaleBox = document.getElementById('femaleCelebrationBox');
+      const maleTitleEl = document.getElementById('maleCelebrationTitle');
+      const femaleTitleEl = document.getElementById('femaleCelebrationTitle');
+      const maleNameEl = document.getElementById('maleCelebrationName');
+      const femaleNameEl = document.getElementById('femaleCelebrationName');
+      if (!overlay || !maleBox || !femaleBox) return;
+
+      overlay.classList.remove('hidden');
+      if (gender === 'M') {
+        femaleBox.classList.add('hidden');
+        maleBox.classList.remove('hidden');
+        if (maleTitleEl) maleTitleEl.textContent = pickNonRepeatingPhrase(MALE_WIN_MESSAGES, 'lastMaleWinIdx');
+        if (maleNameEl) maleNameEl.textContent = playerName || '¡Punto para los Hombres!';
+      } else {
+        maleBox.classList.add('hidden');
+        femaleBox.classList.remove('hidden');
+        if (femaleTitleEl) femaleTitleEl.textContent = pickNonRepeatingPhrase(FEMALE_WIN_MESSAGES, 'lastFemaleWinIdx');
+        if (femaleNameEl) femaleNameEl.textContent = playerName || '¡Punto para las Mujeres!';
+      }
+
+      state.celebrationTimeout = setTimeout(() => {
+        overlay.classList.add('hidden');
+        maleBox.classList.add('hidden');
+        femaleBox.classList.add('hidden');
+      }, 3500);
+    }
+
+    // Inicia el intervalo de cuenta regresiva de 1 segundo
+    function startTimer() {
+      pauseTimer();
+      state.timerRunning = true;
+      updateTimerUI();
+      state.timerInterval = setInterval(() => {
+        if (state.timerSeconds > 1) {
+          state.timerSeconds -= 1;
+          updateTimerUI();
+          if (state.timerSeconds <= 5) {
+            playSound('tick');
+          }
+        } else {
+          state.timerSeconds = 0;
+          updateTimerUI();
+          pauseTimer();
+          if (!state.isStealPhase) {
+            activateOppositeGenderSteal();
+          } else {
+            playSound('alarm');
+            revealAnswer();
+          }
+        }
+      }, 1000);
+    }
+
+    // Detiene cualquier temporizador activo
+    function pauseTimer() {
+      state.timerRunning = false;
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    // Actualiza el texto y la barra visual del temporizador
+    function updateTimerUI() {
+      const display = document.getElementById('timerDisplay');
+      const bar = document.getElementById('timerBar');
+      const phaseLabel = document.getElementById('timerPhaseLabel');
+      if (!display || !bar) return;
+
+      if (phaseLabel) {
+        phaseLabel.textContent = state.isStealPhase ? 'Robo (5s)' : 'Tiempo (20s)';
+      }
+      display.textContent = `${state.timerSeconds}s`;
+      const pct = Math.max(0, Math.min(100, (state.timerSeconds / (state.timerMax || 20)) * 100));
+      bar.style.width = `${pct}%`;
+
+      if (state.timerSeconds <= 5) {
+        display.className = 'text-xl sm:text-2xl font-black tabular-nums text-rose-400';
+        bar.className = 'h-full bg-rose-500 transition-all duration-300';
+      } else if (state.isStealPhase) {
+        display.className = 'text-xl sm:text-2xl font-black tabular-nums text-amber-300';
+        bar.className = 'h-full bg-amber-400 transition-all duration-300';
+      } else {
+        display.className = 'text-xl sm:text-2xl font-black tabular-nums text-emerald-300';
+        bar.className = 'h-full bg-emerald-400 transition-all duration-300';
+      }
+    }
+
+    // Ajusta manualmente el puntaje (+1 / -1) de un jugador
+    function adjustScore(id, delta) {
+      const player = state.players.find(p => p.id === id);
+      if (!player) return;
+      player.score = Math.max(0, player.score + delta);
+      saveToStorage();
+      renderLivePlayers();
+    }
+
+    // Renderiza marcadores por equipo y el listado ordenado de jugadores en vivo
+    function renderLivePlayers() {
+      const grid = document.getElementById('livePlayersGrid');
+      const countBadge = document.getElementById('livePlayersCount');
+      if (countBadge) countBadge.textContent = state.players.length;
+      if (!grid) return;
+
+      const menScore = state.players
+        .filter(p => p.gender === 'M')
+        .reduce((sum, p) => sum + p.score, 0);
+      const womenScore = state.players
+        .filter(p => p.gender === 'F')
+        .reduce((sum, p) => sum + p.score, 0);
+
+      const menScoreEl = document.getElementById('menTeamScore');
+      const womenScoreEl = document.getElementById('womenTeamScore');
+      if (menScoreEl) menScoreEl.textContent = menScore;
+      if (womenScoreEl) womenScoreEl.textContent = womenScore;
+
+      const filterEl = document.getElementById('playerSearchInput');
+      const query = (filterEl ? filterEl.value : '').trim().toLowerCase();
+
+      const sorted = [...state.players].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.name.localeCompare(b.name, 'es');
+      });
+
+      const filtered = query
+        ? sorted.filter(p => p.name.toLowerCase().includes(query))
+        : sorted;
+
+      grid.innerHTML = filtered.map(p => {
+        const isActive = p.id === state.activeTurnPlayerId;
+        const isMen = p.gender === 'M';
+        const borderClass = isActive
+          ? (isMen ? 'border-amber-300 ring-2 ring-amber-400/50 bg-sky-950/50' : 'border-amber-300 ring-2 ring-amber-400/50 bg-fuchsia-950/50')
+          : (isMen ? 'border-sky-500/25 bg-oled-card hover:border-sky-400/50' : 'border-fuchsia-500/25 bg-oled-card hover:border-fuchsia-400/50');
+
+        return `
+          <div onclick="selectActiveTurnPlayer(${p.id})"
+            class="cursor-pointer rounded-xl border ${borderClass} p-2.5 flex items-center justify-between gap-2 transition-colors">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-zinc-100 truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] font-bold uppercase ${isMen ? 'text-sky-300' : 'text-fuchsia-300'}">
+                ${isMen ? 'Hombre' : 'Mujer'}${isActive ? ' • Turno' : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+              <button type="button" onclick="adjustScore(${p.id}, -1)"
+                class="w-7 h-7 rounded-lg bg-oled-bg hover:bg-rose-950/70 border border-oled-border text-zinc-300 hover:text-rose-300 font-black text-xs">
+                -1
+              </button>
+              <span class="min-w-[1.6rem] text-center text-sm sm:text-base font-black text-white tabular-nums">${p.score}</span>
+              <button type="button" onclick="adjustScore(${p.id}, 1)"
+                class="w-7 h-7 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 font-black text-xs">
+                +1
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Escapa caracteres HTML para evitar inyección en nombres mostrados
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let deferredInstallPrompt = null;
+
+    // Configura ícono SVG, manifiesto PWA y Service Worker para instalación y uso offline
+    function setupPWA() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#09090b"/>
+          <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#fbbf24" stroke-width="16"/>
+          <text x="256" y="230" font-size="160" text-anchor="middle" font-family="sans-serif">🏆</text>
+          <text x="256" y="345" font-size="68" font-weight="900" fill="#34d399" text-anchor="middle" font-family="sans-serif">DUELO</text>
+          <text x="256" y="415" font-size="52" font-weight="800" fill="#f4f4f5" text-anchor="middle" font-family="sans-serif">FAMILIAR</text>
+        </svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const iconLink = document.getElementById('pwaIconLink');
+        const appleLink = document.getElementById('appleIconLink');
+        if (iconLink) iconLink.href = iconUrl;
+        if (appleLink) appleLink.href = iconUrl;
+
+        const manifest = {
+          name: 'Gran Duelo Familiar',
+          short_name: 'Duelo Familiar',
+          description: 'Juego de preguntas y respuestas entre hombres y mujeres de la familia',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          orientation: 'any',
+          icons: [
+            {
+              src: iconUrl,
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) {
+          manifestLink.href = URL.createObjectURL(manifestBlob);
+        }
+
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE_NAME = 'duelo-familiar-cache-v1';
+            self.addEventListener('install', (e) => {
+              self.skipWaiting();
+              e.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+              );
+            });
+            self.addEventListener('activate', (e) => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(
+                fetch(e.request).then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+                  return res;
+                }).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        // Ignorar en entornos de vista previa embebida
+      }
+    }
+
+    // Captura el evento de instalación del navegador para mostrar el botón "Instalar App"
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    // Dispara el diálogo nativo de instalación de la aplicación
+    async function promptInstallPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.add('hidden');
+    }
+
+    // Arranca la aplicación y la configuración PWA al cargar el DOM
+    window.addEventListener('DOMContentLoaded', () => {
+      initApp();
+      setupPWA();
+    });
+  </script>
+</body>
+</html>
