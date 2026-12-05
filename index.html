@@ -75,6 +75,30 @@
         </div>
       </div>
 
+      <!-- Meta de puntos para ganar (Por defecto 50, ajustable hasta 100) -->
+      <div class="rounded-3xl bg-oled-panel border border-oled-border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span class="text-xs font-black uppercase tracking-wider text-amber-400">Meta para ganar el duelo</span>
+          <p class="text-xs text-zinc-400 mt-0.5">El primer equipo (Hombres o Mujeres) que llegue a esta cantidad de aciertos gana la partida (máximo 100).</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="adjustWinTarget(-5)"
+            class="w-10 h-10 rounded-xl bg-oled-bg hover:bg-zinc-800 border border-oled-border text-zinc-200 font-black text-base transition">
+            -5
+          </button>
+          <input id="winTargetInput" type="number" min="1" max="100" value="50" onchange="setWinTarget(this.value)"
+            class="w-20 text-center rounded-xl bg-oled-bg border border-amber-400/50 focus:border-amber-400 focus:outline-none py-2 text-xl font-black text-amber-300 tabular-nums" />
+          <button type="button" onclick="adjustWinTarget(5)"
+            class="w-10 h-10 rounded-xl bg-oled-bg hover:bg-zinc-800 border border-oled-border text-zinc-200 font-black text-base transition">
+            +5
+          </button>
+          <button type="button" onclick="setWinTarget(100)"
+            class="px-3 h-10 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-black text-xs uppercase tracking-wider transition">
+            Tope 100
+          </button>
+        </div>
+      </div>
+
       <!-- Formulario manual para agregar participante -->
       <form onsubmit="addManualPlayer(event)" class="rounded-3xl bg-oled-panel border border-oled-border p-4 sm:p-5">
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -134,11 +158,13 @@
         <div class="flex items-center gap-2 rounded-2xl bg-sky-950/40 border border-sky-500/35 px-3.5 py-2">
           <span class="text-xs font-black uppercase tracking-wider text-sky-300">Hombres</span>
           <span id="menTeamScore" class="text-xl font-black text-white tabular-nums">0</span>
+          <span class="text-xs font-bold text-sky-400/70">/ <span class="winTargetLabel">50</span></span>
         </div>
 
         <div class="flex items-center gap-2 rounded-2xl bg-fuchsia-950/40 border border-fuchsia-500/35 px-3.5 py-2">
           <span class="text-xs font-black uppercase tracking-wider text-fuchsia-300">Mujeres</span>
           <span id="womenTeamScore" class="text-xl font-black text-white tabular-nums">0</span>
+          <span class="text-xs font-bold text-fuchsia-400/70">/ <span class="winTargetLabel">50</span></span>
         </div>
       </div>
 
@@ -230,12 +256,12 @@
   <!-- Animaciones de celebración al acertar según el género -->
   <div id="celebrationOverlay" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 bg-pink-500/20">
     <div id="maleCelebrationBox" class="hidden rounded-3xl bg-zinc-950/95 border-2 border-amber-400 px-8 py-7 text-center shadow-2xl">
-      <div class="text-6xl sm:text-7xl mb-2 animate-bounce">🦍</div>
+      <div id="maleCelebrationEmoji" class="text-6xl sm:text-7xl mb-2 animate-bounce">🦍</div>
       <div id="maleCelebrationTitle" class="text-xl sm:text-3xl font-black text-amber-300 uppercase tracking-wide">¡Pecho alardeando!</div>
       <div id="maleCelebrationName" class="text-lg sm:text-xl font-bold text-white mt-1"></div>
     </div>
     <div id="femaleCelebrationBox" class="hidden rounded-3xl bg-pink-950/95 border-2 border-pink-300 px-8 py-7 text-center shadow-2xl ring-8 ring-pink-400/40">
-      <div class="text-6xl sm:text-7xl mb-2 animate-pulse">✨💖✨</div>
+      <div id="femaleCelebrationEmoji" class="text-6xl sm:text-7xl mb-2 animate-pulse">🦅</div>
       <div id="femaleCelebrationTitle" class="text-xl sm:text-3xl font-black text-pink-200 uppercase tracking-wide">¡Brillo y estilo!</div>
       <div id="femaleCelebrationName" class="text-lg sm:text-xl font-bold text-white mt-1"></div>
     </div>
@@ -247,6 +273,26 @@
       <div class="text-xs sm:text-sm font-black uppercase tracking-widest text-rose-200 mb-2">¡Respuesta incorrecta!</div>
       <div id="wrongPhraseText" class="text-2xl sm:text-4xl font-black text-white uppercase tracking-wide leading-tight">¡Paaahh fuera!</div>
       <div id="wrongPlayerName" class="text-base sm:text-lg font-bold text-rose-100 mt-2"></div>
+    </div>
+  </div>
+
+  <!-- Pantalla de victoria final al alcanzar la meta (50 a 100) -->
+  <div id="victoryOverlay" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div id="victoryCard" class="w-full max-w-xl rounded-3xl bg-oled-panel border-2 border-amber-400 p-7 sm:p-9 text-center shadow-2xl space-y-5 animate-pop">
+      <div id="victoryEmoji" class="text-6xl sm:text-7xl">🏆</div>
+      <div class="text-xs sm:text-sm font-black uppercase tracking-widest text-amber-400">¡Tenemos equipo campeón!</div>
+      <h2 id="victoryTitle" class="text-2xl sm:text-4xl font-black text-white leading-tight">¡Ganaron los Hombres!</h2>
+      <p id="victorySummary" class="text-base sm:text-lg font-semibold text-zinc-300">Llegaron primero a la meta de 50 puntos.</p>
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button type="button" onclick="restartWithSamePlayers()"
+          class="flex-1 py-4 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-base tracking-wide transition">
+          Jugar de nuevo (0 pts)
+        </button>
+        <button type="button" onclick="closeVictoryAndConfigure()"
+          class="flex-1 py-4 px-5 rounded-2xl bg-oled-card hover:bg-zinc-800 border border-oled-border text-zinc-200 font-black text-base tracking-wide transition">
+          Cambiar meta / jugadores
+        </button>
+      </div>
     </div>
   </div>
 
@@ -271,105 +317,105 @@
       { id: 14, name: 'Anny', gender: 'F', score: 0 }
     ];
 
-    // Banco completo de 84 preguntas divididas en 7 categorías
+    // Banco completo de 84 preguntas dominicanizadas divididas en 7 categorías
     const QUESTION_BANK = {
       'Bíblicos': [
-        { q: '¿Cuántos días y noches llovió durante el diluvio?', a: '40 días y 40 noches.' },
-        { q: '¿Quién construyó el arca para salvar a su familia y a los animales?', a: 'Noé.' },
-        { q: '¿En qué ciudad nació Jesús?', a: 'En Belén.' },
-        { q: '¿Quién fue tragado por un gran pez tras desobedecer?', a: 'Jonás.' },
-        { q: '¿Cuál era el secreto de la fuerza de Sansón?', a: 'Su cabello.' },
-        { q: '¿Cuántos discípulos eligió Jesús principalmente?', a: '12 discípulos.' },
-        { q: '¿Qué pastor derrotó al gigante Goliat con una honda y una piedra?', a: 'David.' },
-        { q: '¿Cómo se llamaba la madre de Jesús?', a: 'María.' },
-        { q: '¿En qué río fue bautizado Jesús?', a: 'En el río Jordán.' },
-        { q: '¿Cuál fue el primer milagro de Jesús en una boda?', a: 'Convertir el agua en vino.' },
-        { q: '¿Qué líder sacó al pueblo de Israel de Egipto?', a: 'Moisés.' },
-        { q: '¿Cuántas tablas trajo Moisés con los Diez Mandamientos?', a: 'Dos tablas.' }
+        { q: '¿Cuántos días y noches cayó aquel aguacero del diluvio universal?', a: '40 días y 40 noches sin escampar.' },
+        { q: '¿Quién fue que armó el arca gigante pa’ salvar a su gente y a to’ los animales?', a: 'Noé.' },
+        { q: '¿En qué pueblo fue que nació el Niño Jesús?', a: 'En Belén.' },
+        { q: '¿A quién fue que se lo tragó un pez enorme por ponerse de fresco y desobedecer?', a: 'A Jonás.' },
+        { q: '¿Dónde era que Sansón tenía metida to’a su fuerza bruta?', a: 'En su greña (su cabello).' },
+        { q: '¿Cuántos panas (discípulos) eligió Jesús pa’ que anduvieran con Él?', a: '12 discípulos.' },
+        { q: '¿Qué muchachito pastor tumbó al gigante Goliat de una pedrá con una honda?', a: 'David.' },
+        { q: '¿Cómo se llamaba la mamá de Jesús?', a: 'María.' },
+        { q: '¿En qué río fue que Juan bautizó a Jesús?', a: 'En el río Jordán.' },
+        { q: '¿Cuál fue el primer palo (milagro) que dio Jesús en una boda cuando se acabó la bebida?', a: 'Convertir el agua en vino.' },
+        { q: '¿Qué líder sacó al pueblo de Israel de la esclavitud en Egipto?', a: 'Moisés.' },
+        { q: '¿Cuántas tablas bajó Moisés del monte con los Diez Mandamientos?', a: 'Dos tablas.' }
       ],
       'Navideños': [
-        { q: '¿Cómo se llama el reno de nariz roja?', a: 'Rodolfo (Rudolph).' },
-        { q: '¿Qué tres regalos llevaron los Reyes Magos?', a: 'Oro, incienso y mirra.' },
-        { q: '¿En qué fecha se celebra comúnmente la Navidad?', a: 'El 25 de diciembre.' },
-        { q: '¿Quién entrega regalos vestido de rojo en el polo norte?', a: 'Santa Claus / Papá Noel.' },
-        { q: '¿Qué estrella guio a los magos hacia Jesús?', a: 'La estrella de Belén.' },
-        { q: '¿Qué figura suele ponerse en la punta del árbol navideño?', a: 'Una estrella o un ángel.' },
-        { q: '¿Cómo se llaman las canciones tradicionales de Navidad?', a: 'Villancicos.' },
-        { q: '¿Qué animal suele acompañar a los pastores y Reyes en el pesebre?', a: 'La mula, el buey, ovejas o camellos.' },
-        { q: '¿Qué bebida caliente especiada es clásica en Navidad?', a: 'Ponche o chocolate caliente.' },
-        { q: '¿Qué significa la Nochebuena?', a: 'La noche del 24 de diciembre, víspera de Navidad.' },
-        { q: '¿Qué color es el más tradicional junto al rojo en Navidad?', a: 'El verde.' },
-        { q: '¿En qué mes comienza oficialmente la época navideña?', a: 'En diciembre.' }
+        { q: '¿Cómo se llama el reno que tiene la nariz roja como un bombillo?', a: 'Rodolfo (Rudolph).' },
+        { q: '¿Cuáles fueron los tres regalos que le llevaron los Reyes Magos al Niño?', a: 'Oro, incienso y mirra.' },
+        { q: '¿Qué día del calendario se celebra el mero día de Navidad?', a: 'El 25 de diciembre.' },
+        { q: '¿Quién es el gordito vestido de rojo que trae regalos desde el Polo Norte?', a: 'Santa Claus / Papá Noel.' },
+        { q: '¿Qué estrella fue el GPS de los Reyes Magos pa’ llegar donde Jesús?', a: 'La estrella de Belén.' },
+        { q: '¿Qué adorno se le pone arriba en la puntica al arbolito de Navidad?', a: 'Una estrella o un ángel.' },
+        { q: '¿Cómo se les dice a las canciones clásicas de Navidad y aguinaldo?', a: 'Villancicos.' },
+        { q: '¿Qué animales nunca faltan en el nacimiento o pesebre navideño?', a: 'La mula, el buey, las ovejas y los camellos.' },
+        { q: '¿Qué bebida caliente con especias se toma mucho en diciembre pa’l friíto?', a: 'Ponche, chocolate caliente o té de jengibre.' },
+        { q: '¿Cuándo es que se arma el corito y la cena grande de Nochebuena?', a: 'La noche del 24 de diciembre, víspera de Navidad.' },
+        { q: '¿Qué color hace pareja clásica con el rojo en to’a decoración navideña?', a: 'El verde.' },
+        { q: '¿En qué mes es que en RD empieza la brisita navideña y el ambiente de fiesta?', a: 'En diciembre (y desde octubre ya suena la brisita).' }
       ],
       'Nórdicos': [
-        { q: '¿Cómo se llama el famoso martillo que usa el dios Thor?', a: 'Mjölnir.' },
-        { q: '¿Qué poder controla principalmente el dios Thor?', a: 'El trueno y los rayos.' },
-        { q: '¿Cómo se llama el hermano adoptivo y travieso de Thor?', a: 'Loki.' },
-        { q: '¿Quién es el rey de los dioses nórdicos y padre de Thor?', a: 'Odín.' },
-        { q: '¿Cómo se llamaban los famosos guerreros y navegantes del norte de Europa?', a: 'Los vikingos.' },
-        { q: '¿Qué día de la semana en inglés ("Thursday") lleva el nombre en honor a Thor?', a: 'El jueves.' },
-        { q: '¿Cómo se llama el hogar celestial de los dioses en las historias de Thor?', a: 'Asgard.' },
-        { q: '¿Qué puente de colores conecta Asgard con la Tierra en la mitología y películas?', a: 'El puente arcoíris (Bifröst).' },
-        { q: '¿Cómo se llama el paraíso al que van los guerreros vikingos valientes?', a: 'Valhalla.' },
-        { q: '¿Qué animal gigantesco y mitológico habitaba los mares según las leyendas nórdicas?', a: 'El Kraken.' },
-        { q: '¿Cuántos ojos tiene el dios Odín?', a: 'Un solo ojo (lleva un parche en el otro).' },
-        { q: '¿Qué casco con alas o adornos suele asociarse en la cultura popular con Thor y los vikingos?', a: 'El casco alado de Thor.' }
+        { q: '¿Cómo se llama el martillo pesado que na’ más lo levanta Thor?', a: 'Mjölnir.' },
+        { q: '¿Qué poder es el que controla el dios Thor cuando se pone guapo?', a: 'El trueno y los relámpagos.' },
+        { q: '¿Cómo se llama el hermano adoptivo de Thor que siempre anda haciendo líos?', a: 'Loki.' },
+        { q: '¿Quién es el papá de Thor y el jefe grande de los dioses nórdicos?', a: 'Odín.' },
+        { q: '¿Cómo se llamaban los guerreros barbudos del norte que cruzaban los mares en barco?', a: 'Los vikingos.' },
+        { q: '¿Qué día de la semana en inglés ("Thursday") lleva su nombre por Thor?', a: 'El jueves.' },
+        { q: '¿Cómo se llama el reino celestial donde viven Thor y su coro de dioses?', a: 'Asgard.' },
+        { q: '¿Cómo se llama el puente de colores que conecta Asgard con la Tierra?', a: 'El puente arcoíris (Bifröst).' },
+        { q: '¿Cómo se llama el salón celestial donde van los guerreros vikingos que caen peleando?', a: 'Valhalla.' },
+        { q: '¿Qué monstruo marino gigante de tentáculos salía en las leyendas nórdicas?', a: 'El Kraken.' },
+        { q: '¿Cuántos ojos tiene el dios Odín en la cara?', a: 'Un solo ojo (usa un parche en el otro).' },
+        { q: '¿Qué accesorio con alas en la cabeza se le asocia siempre a Thor en las películas y cómics?', a: 'El casco alado de Thor.' }
       ],
       'Películas': [
-        { q: '¿Cómo se llama el león protagonista de El Rey León?', a: 'Simba.' },
-        { q: '¿Cómo se llama el tío de Simba que quiere el trono?', a: 'Scar.' },
-        { q: '¿En qué película un niño se queda solo en casa enfrentando ladrones?', a: 'Mi Pobre Angelito (Home Alone).' },
-        { q: '¿Cómo se llama el vaquero protagonista de Toy Story?', a: 'Woody.' },
-        { q: '¿Cómo se llama el guardián espacial de juguete amigo de Woody?', a: 'Buzz Lightyear.' },
-        { q: '¿De qué color es la pastilla que elige Neo para despertar en Matrix?', a: 'Roja.' },
-        { q: '¿Qué barco famoso choca con un iceberg en 1912?', a: 'El Titanic.' },
-        { q: '¿En qué película aparece un ogro verde llamado Shrek?', a: 'Shrek.' },
-        { q: '¿Cómo se llama el pez payaso que se pierde en el océano?', a: 'Nemo.' },
-        { q: '¿Qué superhéroe usa un escudo con una estrella y los colores de EE. UU.?', a: 'Capitán América.' },
-        { q: '¿Cómo se llama la princesa de hielo de Frozen?', a: 'Elsa.' },
-        { q: '¿Qué ratón cocina en una famosa película de Pixar?', a: 'Remy (en Ratatouille).' }
+        { q: '¿Cómo se llama el leoncito protagonista de El Rey León?', a: 'Simba.' },
+        { q: '¿Cómo se llama el tío traicionero de Simba que le tumbó el trono?', a: 'Scar.' },
+        { q: '¿En qué película dejan a un carajito solo en su casa y les da una pela a dos ladrones?', a: 'Mi Pobre Angelito (Home Alone).' },
+        { q: '¿Cómo se llama el muñeco vaquero que manda en el cuarto de Andy en Toy Story?', a: 'Woody.' },
+        { q: '¿Cómo se llama el astronauta de juguete que decía "Al infinito y más allá"?', a: 'Buzz Lightyear.' },
+        { q: '¿De qué color es la pastilla que se bebe Neo pa’ despertar de la Matrix?', a: 'Roja.' },
+        { q: '¿Qué barco gigante se fue a pique tras chocar con un iceberg en 1912?', a: 'El Titanic.' },
+        { q: '¿Cómo se llama la película del ogro verde que vive tranquilo en su pantano con un burro?', a: 'Shrek.' },
+        { q: '¿Cómo se llama el pececito payaso que se perdió y su papá cruzó el mar buscándolo?', a: 'Nemo.' },
+        { q: '¿Qué superhéroe pelea con un escudo redondo con una estrella en el medio?', a: 'Capitán América.' },
+        { q: '¿Cómo se llama la reina de Frozen que congela to’ lo que toca?', a: 'Elsa.' },
+        { q: '¿Cómo se llama el ratoncito chef que cocina gourmet en París en una película de Pixar?', a: 'Remy (en Ratatouille).' }
       ],
       'Actores': [
-        { q: '¿Qué actor interpreta a Jack Sparrow en Piratas del Caribe?', a: 'Johnny Depp.' },
-        { q: '¿Qué actor da vida a Iron Man / Tony Stark?', a: 'Robert Downey Jr.' },
-        { q: '¿Quién interpreta a Dominic Toretto en Rápidos y Furiosos?', a: 'Vin Diesel.' },
-        { q: '¿Qué actor protagonizó El Príncipe del Rap?', a: 'Will Smith.' },
-        { q: '¿Qué actriz interpreta a Wonder Woman (Mujer Maravilla)?', a: 'Gal Gadot.' },
-        { q: '¿Qué actor es famoso por decir "Volveré" en Terminator?', a: 'Arnold Schwarzenegger.' },
-        { q: '¿Qué actor interpreta a Thor en las películas de Marvel?', a: 'Chris Hemsworth.' },
-        { q: '¿Qué actriz protagonizó Titanic junto a Leonardo DiCaprio?', a: 'Kate Winslet.' },
-        { q: '¿Qué actor interpreta a Spider-Man en el cine moderno de Marvel?', a: 'Tom Holland.' },
-        { q: '¿Qué actor interpreta a John Wick?', a: 'Keanu Reeves.' },
-        { q: '¿Qué actor interpreta a Batman en The Dark Knight?', a: 'Christian Bale.' },
-        { q: '¿Qué actriz interpreta a Hermione Granger en Harry Potter?', a: 'Emma Watson.' }
+        { q: '¿Qué actor hace el papel del pirata loco Jack Sparrow?', a: 'Johnny Depp.' },
+        { q: '¿Qué actor se mete en la armadura de Iron Man / Tony Stark?', a: 'Robert Downey Jr.' },
+        { q: '¿Quién hace de Dominic Toretto, el que siempre habla de la familia en Rápidos y Furiosos?', a: 'Vin Diesel.' },
+        { q: '¿Qué actor protagonizó la serie clásica El Príncipe del Rap?', a: 'Will Smith.' },
+        { q: '¿Qué actriz interpreta a la Mujer Maravilla (Wonder Woman) en el cine?', a: 'Gal Gadot.' },
+        { q: '¿Qué actor fisiculturista hizo famosa la frase "Volveré" en Terminator?', a: 'Arnold Schwarzenegger.' },
+        { q: '¿Qué actor rubio interpreta a Thor en las películas de Los Vengadores?', a: 'Chris Hemsworth.' },
+        { q: '¿Qué actriz hizo de Rose junto a Leonardo DiCaprio en Titanic?', a: 'Kate Winslet.' },
+        { q: '¿Qué actor joven hace de Spider-Man en las películas recientes de Marvel?', a: 'Tom Holland.' },
+        { q: '¿Qué actor interpreta a John Wick, el hombre al que no se le puede tocar el perrito?', a: 'Keanu Reeves.' },
+        { q: '¿Qué actor hizo de Batman en la trilogía de El Caballero de la Noche?', a: 'Christian Bale.' },
+        { q: '¿Qué actriz hizo de Hermione Granger, la más aplicada de Harry Potter?', a: 'Emma Watson.' }
       ],
       'Mujeres para Hombres': [
-        { q: '¿Qué ocurre si hierves el arroz con demasiada agua?', a: 'Queda blando, pasado o apelmazado.' },
-        { q: '¿Qué sucede si olvidas el polvo de hornear en un bizcocho?', a: 'No sube y queda denso o aplastado.' },
-        { q: '¿Por qué conviene separar la ropa blanca de la de color al lavar?', a: 'Para evitar que se manchen o destiñan entre sí.' },
-        { q: '¿Cuál es la función principal de un acondicionador de cabello?', a: 'Suavizar, desenredar e hidratar la hebra.' },
-        { q: '¿Qué significa cocinar a fuego lento?', a: 'Usar calor suave y bajo para cocinar poco a poco sin quemar.' },
-        { q: '¿Para qué sirve un colador de malla fina en la cocina?', a: 'Para separar líquidos de sólidos o tamizar ingredientes secos.' },
-        { q: '¿Qué diferencia hay entre hervir y sofreír?', a: 'Hervir es cocinar en líquido burbujeante; sofreír es dorar con poco aceite.' },
-        { q: '¿Por qué no conviene meter ropa mojada de tinte oscuro junto a prendas claras?', a: 'Porque puede transferir color y mancharlas.' },
-        { q: '¿Para qué sirve una tabla de picar diferente para carnes crudas?', a: 'Para evitar la contaminación cruzada.' },
-        { q: '¿Qué pasa si dejas una sartén antiadherente a fuego altísimo vacía?', a: 'Puede dañarse el recubrimiento y desprender humo.' },
-        { q: '¿Qué ingrediente se usa comúnmente para espesar salsas o cremas?', a: 'Harina o maicena (fécula de maíz).' },
-        { q: '¿Por qué se recomienda leer las etiquetas de lavado de una prenda?', a: 'Para saber si admite agua caliente, secadora o lavado en seco.' }
+        { q: '¿Qué pasa si te pasas de agua cuando estás cocinando un arroz en el caldero?', a: 'Se vuelve un asopao o queda amogollao y pasao.' },
+        { q: '¿Qué le pasa a un bizcocho si se te olvida echarle el polvo de hornear?', a: 'No sube y queda aplastao como una galleta.' },
+        { q: '¿Por qué hay que separar los poloches blancos de la ropa de color antes de lavar?', a: 'Pa’ que no se tiñan ni cojan manchas de otro color.' },
+        { q: '¿Pa’ qué sirve echarse acondicionador (rinse) después del champú?', a: 'Pa’ suavizar el pelo, desenredarlo e hidratarlo.' },
+        { q: '¿Qué significa poner la estufa a fuego bajito o lento?', a: 'Cocinar con poca llama pa’ que se cueza bien por dentro sin quemarse.' },
+        { q: '¿Pa’ qué se usa un colador fino en la cocina?', a: 'Pa’ colar jugos, separar líquidos de grumos o cernir harina.' },
+        { q: '¿En qué se diferencia sancochar/hervir de sofreír un sazón?', a: 'Hervir es cocinar en agua hirviendo; sofreír es marear los ingredientes con chin de aceite.' },
+        { q: '¿Por qué nunca debes dejar ropa oscura mojada pegada encima de ropa blanca?', a: 'Porque suelta tinte y te daña la ropa blanca.' },
+        { q: '¿Por qué conviene usar una tabla de picar aparte pa’ las carnes crudas?', a: 'Pa’ evitar contaminación cruzada con bacterias en otros alimentos.' },
+        { q: '¿Qué pasa si dejas un sartén de teflón vacío prendido a fuego alto?', a: 'Se quema el antiadherente, se daña el sartén y echa humo.' },
+        { q: '¿Qué ingrediente se usa mucho en la cocina pa’ espesar una salsa o crema aguada?', a: 'Maicena (fécula de maíz) o harina de trigo.' },
+        { q: '¿Por qué hay que chequear la etiquetica de adentro de la ropa antes de meterla a la lavadora?', a: 'Pa’ saber si se puede lavar normal, si encoge en secadora o si es lavado en seco.' }
       ],
       'Hombres para Mujeres': [
-        { q: '¿Qué significa que se encienda una luz roja de batería en el tablero?', a: 'Que el sistema de carga (como el alternador o batería) está fallando.' },
-        { q: '¿Para qué sirve la rueda de repuesto en un vehículo?', a: 'Para reemplazar temporalmente una goma ponchada o dañada.' },
-        { q: '¿Qué indica el velocímetro en un carro?', a: 'La velocidad a la que se mueve el vehículo.' },
-        { q: '¿Para qué sirve el freno de mano o estacionamiento?', a: 'Para mantener el carro inmóvil al estacionarlo, especialmente en pendientes.' },
-        { q: '¿Qué significa "4x4" en un vehículo?', a: 'Que la tracción puede enviarse a las cuatro ruedas.' },
-        { q: '¿En béisbol, cuántos strikes hacen un out?', a: 'Tres strikes.' },
-        { q: '¿En fútbol, cuántos jugadores por equipo están normalmente en cancha?', a: '11 jugadores.' },
-        { q: '¿Para qué sirve un nivel de burbuja al colgar un cuadro?', a: 'Para comprobar que quede recto y horizontal.' },
-        { q: '¿Qué hace un desarmador o destornillador?', a: 'Aprieta o afloja tornillos.' },
-        { q: '¿Para qué sirve una cinta métrica o flexómetro?', a: 'Para medir longitudes o distancias.' },
-        { q: '¿Qué indica el medidor de combustible con la letra "E"?', a: 'Empty (vacío), que queda poca gasolina.' },
-        { q: '¿En baloncesto, cuántos puntos vale un tiro normal dentro del arco?', a: 'Dos puntos.' }
+        { q: '¿Qué significa cuando en el tablero del carro o la yipeta prende el bombillito rojo de la batería?', a: 'Que el alternador o el sistema de carga está fallando y te puedes quedar botada.' },
+        { q: '¿Pa’ qué sirve la goma de repuesto que va en el baúl del vehículo?', a: 'Pa’ cambiar una goma cuando se pincha o se explota en la calle.' },
+        { q: '¿Qué es lo que marca la aguja o pantalla del velocímetro en el tablero?', a: 'A qué velocidad va corriendo el carro.' },
+        { q: '¿Pa’ qué se jala la emergencia (freno de mano) cuando parqueas el vehículo?', a: 'Pa’ trancar el carro y que no se ruede, sobre todo en una subida o bajada.' },
+        { q: '¿Qué significa que una yipeta o camioneta sea "4x4"?', a: 'Que tiene fuerza en las cuatro gomas pa’ meterse en lodo, loma o caminos malos.' },
+        { q: 'En la pelota (béisbol), ¿con cuántos strikes se poncha un bateador?', a: 'Con tres strikes.' },
+        { q: 'En fútbol, ¿cuántos jugadores por equipo entran a jugar en la cancha?', a: '11 jugadores por equipo.' },
+        { q: '¿Pa’ qué se usa un nivel de burbuja cuando vas a colgar un cuadro o un televisor?', a: 'Pa’ asegurarte de que quede derechito y no torcido.' },
+        { q: '¿Pa’ qué sirve un destornillador (de estría o plano)?', a: 'Pa’ apretar o aflojar tornillos.' },
+        { q: '¿Pa’ qué se usa una cinta métrica en la casa o construcción?', a: 'Pa’ medir el largo, ancho o alto de cualquier cosa.' },
+        { q: 'Cuando la aguja de la gasolina llega a la letra "E", ¿qué te está avisando?', a: 'Empty (vacío), que estás en reserva y hay que echar combustible ya.' },
+        { q: 'En baloncesto (básquetbol), ¿cuántos puntos vale un canasto normal tirado dentro del arco?', a: 'Dos puntos.' }
       ]
     };
 
@@ -415,7 +461,22 @@
       '¡Imparable y brillante!'
     ];
 
-    // Registro de 50 frases dominicanas sanas y jocosas para respuestas incorrectas
+    const MALE_WIN_EFFECTS = [
+      { animal: 'scorpion', emoji: '⛓️🔥', title: '¡GET OVER HERE! - Scorpion' },
+      { animal: 'hadouken', emoji: '🔵⚡', title: '¡HADOUKEN! - Street Fighter' },
+      { animal: 'fatality', emoji: '💀⚔️', title: '¡FATALITY! - Mortal Kombat' },
+      { animal: 'kamehameha', emoji: '🐉💥', title: '¡KAMEHAMEHA! - Goku' },
+      { animal: 'lion', emoji: '🦁', title: '¡Rugido de León campeón!' },
+      { animal: 'bear', emoji: '🐻', title: '¡Fuerza bruta de Oso!' },
+      { animal: 'gorilla', emoji: '🦍', title: '¡Gorila pecho plateado!' }
+    ];
+
+    const FEMALE_WIN_EFFECTS = [
+      { animal: 'eagle', emoji: '🦅', title: '¡Grito de Águila real!' },
+      { animal: 'puma', emoji: '🐆', title: '¡Garra veloz de Puma!' },
+      { animal: 'panther', emoji: '🐈‍⬛', title: '¡Poder letal de Pantera!' }
+    ];
+
     const WRONG_DOMINICAN_MESSAGES = [
       '¡Váyase a dormir!',
       '¡Paaahh fuera!',
@@ -469,11 +530,14 @@
       '¡A estudiar pa’ la próxima ronda!'
     ];
 
-    // Estado central de la partida
+    // Estado central de la aplicación
     const state = {
       players: [],
       nextPlayerId: 15,
+      winTarget: 50,
+      gameFinished: false,
       activeTurnPlayerId: null,
+      usedTurnPlayerIds: new Set(),
       currentCategory: 'Bíblicos',
       currentQuestion: null,
       usedQuestions: {},
@@ -481,6 +545,8 @@
       lastFemaleStealIdx: -1,
       lastMaleWinIdx: -1,
       lastFemaleWinIdx: -1,
+      lastMaleEffectIdx: -1,
+      lastFemaleEffectIdx: -1,
       lastWrongIdx: -1,
       timerSeconds: 20,
       timerMax: 20,
@@ -491,10 +557,11 @@
       stealTimeout: null,
       celebrationTimeout: null,
       wrongTimeout: null,
-      audioCtx: null
+      audioCtx: null,
+      activeVoiceAudio: null
     };
 
-    // Inicializa o reactiva el contexto de Web Audio tras interacción del usuario
+    // Inicializa o reanuda el contexto de Web Audio API
     function getAudioCtx() {
       if (!state.audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -506,105 +573,406 @@
       return state.audioCtx;
     }
 
-    // Reproduce efectos de sonido sintetizados (tick, alarma, acierto, fallo)
+    // Genera un búfer de ruido blanco para sintetizar rugidos y efectos guturales
+    function createNoiseBuffer(ctx, durationSeconds) {
+      const sampleRate = ctx.sampleRate;
+      const length = Math.floor(sampleRate * durationSeconds);
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    // Pronuncia una frase icónica usando síntesis de voz del navegador como respaldo
+    function speakIconicLine(text, pitch = 0.85, rate = 0.92) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.pitch = pitch;
+        utter.rate = rate;
+        utter.volume = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        // Ignorar si no hay síntesis de voz disponible
+      }
+    }
+
+    // Intenta reproducir el archivo MP3 original (scorpion.mp3, hadouken.mp3, fatality.mp3, kamehameha.mp3)
+    function playOriginalVoiceFile(fileName, fallbackFn) {
+      try {
+        if (state.activeVoiceAudio) {
+          state.activeVoiceAudio.pause();
+          state.activeVoiceAudio.currentTime = 0;
+        }
+        const audio = new Audio(`${fileName}.mp3`);
+        audio.volume = 1.0;
+        state.activeVoiceAudio = audio;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            if (typeof fallbackFn === 'function') fallbackFn();
+          });
+        }
+      } catch (err) {
+        if (typeof fallbackFn === 'function') fallbackFn();
+      }
+    }
+
+    // Reproduce efectos sonoros calibrados a 3.5s para sincronizarse con la celebración
     function playSound(type) {
       try {
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
 
         if (type === 'tick') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(880, now);
-          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.setValueAtTime(0.07, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
           osc.start(now);
           osc.stop(now + 0.08);
-        } else if (type === 'alarm') {
+          return;
+        }
+
+        if (type === 'alarm') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(340, now);
-          osc.frequency.linearRampToValueAtTime(210, now + 0.35);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-          osc.start(now);
-          osc.stop(now + 0.36);
-        } else if (type === 'correct') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(523.25, now);
-          osc.frequency.setValueAtTime(659.25, now + 0.1);
-          osc.frequency.setValueAtTime(783.99, now + 0.2);
+          osc.frequency.linearRampToValueAtTime(190, now + 0.45);
           gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
           osc.start(now);
-          osc.stop(now + 0.38);
-        } else if (type === 'wrong') {
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(190, now);
-          osc.frequency.setValueAtTime(140, now + 0.14);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-          osc.start(now);
-          osc.stop(now + 0.28);
+          osc.stop(now + 0.46);
+          return;
         }
+
+        if (type === 'wrong') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(185, now);
+          osc.frequency.setValueAtTime(135, now + 0.16);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.34);
+          return;
+        }
+
+        // Duración exacta de 3.5 segundos para efectos de victoria
+        const dur = 3.5;
+
+        if (type === 'scorpion') {
+          playOriginalVoiceFile('scorpion', () => {
+            speakIconicLine('Get over here!', 0.65, 1.05);
+          });
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(1200, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 1.2);
+          osc.frequency.setValueAtTime(140, now + 1.4);
+          osc.frequency.exponentialRampToValueAtTime(45, now + dur);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+          return;
+        }
+
+        if (type === 'hadouken') {
+          playOriginalVoiceFile('hadouken', () => {
+            speakIconicLine('Ha-dou-ken!', 0.85, 1.0);
+          });
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(920, now + 1.1);
+          osc.frequency.exponentialRampToValueAtTime(110, now + dur);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+          return;
+        }
+
+        if (type === 'fatality') {
+          playOriginalVoiceFile('fatality', () => {
+            speakIconicLine('Fatality!', 0.5, 0.78);
+          });
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(110, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + dur);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+          return;
+        }
+
+        if (type === 'kamehameha') {
+          playOriginalVoiceFile('kamehameha', () => {
+            speakIconicLine('Ka... me... ha... me... HAAA!', 1.05, 0.95);
+          });
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(1150, now + 1.8);
+          osc.frequency.setValueAtTime(480, now + 1.9);
+          osc.frequency.exponentialRampToValueAtTime(90, now + dur);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+          return;
+        }
+
+        // Síntesis bestial multicapa para animales (León, Oso, Gorila, Águila, Puma, Pantera)
+        const noise = ctx.createBufferSource();
+        noise.buffer = createNoiseBuffer(ctx, dur);
+
+        const filter = ctx.createBiquadFilter();
+        const noiseGain = ctx.createGain();
+
+        const mainOsc = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+
+        if (type === 'lion' || type === 'bear' || type === 'gorilla') {
+          mainOsc.type = 'sawtooth';
+          subOsc.type = 'triangle';
+          const baseFreq = type === 'bear' ? 68 : (type === 'lion' ? 92 : 82);
+          mainOsc.frequency.setValueAtTime(baseFreq, now);
+          mainOsc.frequency.linearRampToValueAtTime(baseFreq * 1.35, now + 0.7);
+          mainOsc.frequency.exponentialRampToValueAtTime(44, now + dur);
+
+          subOsc.frequency.setValueAtTime(baseFreq * 0.5, now);
+          subOsc.frequency.exponentialRampToValueAtTime(28, now + dur);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(420, now);
+          filter.frequency.linearRampToValueAtTime(680, now + 0.8);
+          filter.frequency.exponentialRampToValueAtTime(160, now + dur);
+
+          oscGain.gain.setValueAtTime(0.24, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noiseGain.gain.setValueAtTime(0.18, now);
+          noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (type === 'eagle') {
+          mainOsc.type = 'sine';
+          subOsc.type = 'triangle';
+          mainOsc.frequency.setValueAtTime(1850, now);
+          mainOsc.frequency.exponentialRampToValueAtTime(2950, now + 0.35);
+          mainOsc.frequency.exponentialRampToValueAtTime(1150, now + 1.6);
+          mainOsc.frequency.exponentialRampToValueAtTime(2200, now + 2.2);
+          mainOsc.frequency.exponentialRampToValueAtTime(880, now + dur);
+
+          subOsc.frequency.setValueAtTime(925, now);
+          subOsc.frequency.exponentialRampToValueAtTime(440, now + dur);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2100, now);
+
+          oscGain.gain.setValueAtTime(0.2, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noiseGain.gain.setValueAtTime(0.08, now);
+          noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else {
+          // Puma y Pantera: gruñido felino rasgado
+          mainOsc.type = 'sawtooth';
+          subOsc.type = 'sine';
+          const fStart = type === 'panther' ? 115 : 145;
+          mainOsc.frequency.setValueAtTime(fStart, now);
+          mainOsc.frequency.linearRampToValueAtTime(fStart * 1.6, now + 0.55);
+          mainOsc.frequency.exponentialRampToValueAtTime(58, now + dur);
+
+          subOsc.frequency.setValueAtTime(fStart * 0.5, now);
+          subOsc.frequency.exponentialRampToValueAtTime(34, now + dur);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(580, now);
+          filter.Q.setValueAtTime(2.5, now);
+
+          oscGain.gain.setValueAtTime(0.22, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noiseGain.gain.setValueAtTime(0.16, now);
+          noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        }
+
+        mainOsc.connect(oscGain);
+        subOsc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+
+        mainOsc.start(now);
+        subOsc.start(now);
+        noise.start(now);
+
+        mainOsc.stop(now + dur);
+        subOsc.stop(now + dur);
+        noise.stop(now + dur);
       } catch (err) {
         // Ignorar errores de audio en navegadores restringidos
       }
     }
 
-    // Guarda jugadores y puntuaciones en localStorage
+    // Guarda participantes, meta y puntajes en localStorage
     function saveToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           players: state.players,
-          nextPlayerId: state.nextPlayerId
+          nextPlayerId: state.nextPlayerId,
+          winTarget: state.winTarget
         }));
       } catch (err) {
         // Ignorar errores de almacenamiento
       }
     }
 
-    // Carga participantes guardados previamente si existen
+    // Carga participantes y meta guardados previamente
     function loadFromStorage() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
+        if (typeof parsed.winTarget === 'number') {
+          state.winTarget = Math.min(100, Math.max(1, Math.round(parsed.winTarget)));
+        }
         if (Array.isArray(parsed.players) && parsed.players.length > 0) {
           state.players = parsed.players;
           state.nextPlayerId = parsed.nextPlayerId || (parsed.players.length + 1);
           return true;
         }
       } catch (err) {
-        // Usar lista por defecto
+        // Usar valores por defecto
       }
       return false;
     }
 
-    // Restaura la lista base de jugadores con puntuación en 0
+    // Sincroniza el número de la meta en toda la interfaz
+    function syncWinTargetUI() {
+      const input = document.getElementById('winTargetInput');
+      if (input) input.value = state.winTarget;
+      document.querySelectorAll('.winTargetLabel').forEach(el => {
+        el.textContent = state.winTarget;
+      });
+    }
+
+    // Establece la meta de puntos (mínimo 1, tope máximo 100)
+    function setWinTarget(val) {
+      const parsed = parseInt(val, 10);
+      const clamped = Number.isNaN(parsed) ? 50 : Math.min(100, Math.max(1, parsed));
+      state.winTarget = clamped;
+      syncWinTargetUI();
+      saveToStorage();
+      if (!document.getElementById('gameScreen').classList.contains('hidden')) {
+        checkVictoryCondition();
+      }
+    }
+
+    // Incrementa o reduce la meta de puntos respetando el tope de 100
+    function adjustWinTarget(delta) {
+      setWinTarget(state.winTarget + delta);
+    }
+
+    // Verifica si Hombres o Mujeres alcanzó primero la meta
+    function checkVictoryCondition() {
+      if (state.gameFinished) return true;
+      const menScore = state.players
+        .filter(p => p.gender === 'M')
+        .reduce((sum, p) => sum + p.score, 0);
+      const womenScore = state.players
+        .filter(p => p.gender === 'F')
+        .reduce((sum, p) => sum + p.score, 0);
+
+      if (menScore >= state.winTarget || womenScore >= state.winTarget) {
+        state.gameFinished = true;
+        pauseTimer();
+        hideStealBanner();
+
+        const menWon = menScore >= womenScore;
+        const overlay = document.getElementById('victoryOverlay');
+        const card = document.getElementById('victoryCard');
+        const emojiEl = document.getElementById('victoryEmoji');
+        const titleEl = document.getElementById('victoryTitle');
+        const summaryEl = document.getElementById('victorySummary');
+
+        if (emojiEl) emojiEl.textContent = menWon ? '🦁🏆' : '🦅🏆';
+        if (titleEl) {
+          titleEl.textContent = menWon ? '¡Ganaron los Hombres!' : '¡Ganaron las Mujeres!';
+        }
+        if (summaryEl) {
+          summaryEl.textContent = `Alcanzaron la meta de ${state.winTarget} puntos (Hombres ${menScore} - ${womenScore} Mujeres).`;
+        }
+        if (card) {
+          card.className = menWon
+            ? 'w-full max-w-xl rounded-3xl bg-oled-panel border-2 border-sky-400 p-7 sm:p-9 text-center shadow-2xl space-y-5 animate-pop'
+            : 'w-full max-w-xl rounded-3xl bg-oled-panel border-2 border-fuchsia-400 p-7 sm:p-9 text-center shadow-2xl space-y-5 animate-pop';
+        }
+        if (overlay) overlay.classList.remove('hidden');
+        return true;
+      }
+      return false;
+    }
+
+    // Cierra la pantalla de victoria para ajustar la meta o participantes
+    function closeVictoryAndConfigure() {
+      document.getElementById('victoryOverlay').classList.add('hidden');
+      backToSetup();
+    }
+
+    // Restaura la lista base de 14 participantes en cero puntos
     function resetDefaultPlayers() {
       state.players = DEFAULT_PLAYERS.map(p => ({ ...p }));
       state.nextPlayerId = 15;
       state.activeTurnPlayerId = null;
+      state.usedTurnPlayerIds = new Set();
       saveToStorage();
       renderSetupPlayers();
       renderLivePlayers();
     }
 
-    // Carga inicial de jugadores al abrir la aplicación
+    // Inicializa la aplicación al cargar
     function initApp() {
       if (!loadFromStorage()) {
         state.players = DEFAULT_PLAYERS.map(p => ({ ...p }));
         state.nextPlayerId = 15;
       }
+      syncWinTargetUI();
       renderSetupPlayers();
       renderLivePlayers();
     }
 
-    // Agrega un nuevo participante de forma manual desde el formulario
+    // Agrega un participante manualmente desde el formulario
     function addManualPlayer(event) {
       if (event) event.preventDefault();
       const nameInput = document.getElementById('newPlayerName');
@@ -632,6 +1000,7 @@
     // Elimina un participante de la lista
     function removePlayer(id) {
       state.players = state.players.filter(p => p.id !== id);
+      state.usedTurnPlayerIds.delete(id);
       if (state.activeTurnPlayerId === id) {
         state.activeTurnPlayerId = null;
       }
@@ -640,7 +1009,7 @@
       renderLivePlayers();
     }
 
-    // Renderiza los participantes en la pantalla inicial
+    // Dibuja la lista de participantes en la pantalla inicial
     function renderSetupPlayers() {
       const listEl = document.getElementById('setupPlayersList');
       const countEl = document.getElementById('setupPlayersCount');
@@ -664,17 +1033,24 @@
       }).join('');
     }
 
-    // Cambia a la pantalla de juego e inicia el primer turno
+    // Cambia de la pantalla inicial a la pantalla de juego
     function startGame() {
       if (state.players.length === 0) return;
       getAudioCtx();
+      state.gameFinished = false;
+      state.usedTurnPlayerIds = new Set();
+      state.usedQuestions = {};
+      syncWinTargetUI();
+      document.getElementById('victoryOverlay').classList.add('hidden');
       document.getElementById('setupScreen').classList.add('hidden');
       document.getElementById('gameScreen').classList.remove('hidden');
       renderLivePlayers();
-      drawNextRandomQuestion();
+      if (!checkVictoryCondition()) {
+        drawNextRandomQuestion();
+      }
     }
 
-    // Regresa a la pantalla de configuración de participantes
+    // Vuelve a la pantalla de participantes pausando el reloj
     function backToSetup() {
       pauseTimer();
       hideStealBanner();
@@ -683,17 +1059,35 @@
       renderSetupPlayers();
     }
 
-    // Selecciona un jugador aleatorio (opcionalmente filtrado por género)
-    function pickRandomPlayer(genderFilter = null) {
-      const pool = genderFilter
+    // Selecciona un jugador aleatorio cumpliendo ciclo completo antes de repetir
+    function pickRandomPlayer(genderFilter = null, enforceCycle = false) {
+      const basePool = genderFilter
         ? state.players.filter(p => p.gender === genderFilter)
         : state.players;
-      if (!pool.length) return state.players[0] || null;
-      const idx = Math.floor(Math.random() * pool.length);
-      return pool[idx];
+      if (!basePool.length) return state.players[0] || null;
+
+      if (!enforceCycle) {
+        const idx = Math.floor(Math.random() * basePool.length);
+        return basePool[idx];
+      }
+
+      let pendingPool = basePool.filter(p => !state.usedTurnPlayerIds.has(p.id));
+
+      if (pendingPool.length === 0) {
+        state.usedTurnPlayerIds.clear();
+        pendingPool = basePool.length > 1
+          ? basePool.filter(p => p.id !== state.activeTurnPlayerId)
+          : [...basePool];
+      }
+
+      const chosen = pendingPool[Math.floor(Math.random() * pendingPool.length)];
+      if (chosen) {
+        state.usedTurnPlayerIds.add(chosen.id);
+      }
+      return chosen;
     }
 
-    // Elige una categoría válida y una pregunta sin repetir hasta agotar la categoría
+    // Elige una pregunta única sin repetir jamás ninguna ya usada en la partida
     function pickQuestionForPlayer(player) {
       let categories = Object.keys(QUESTION_BANK);
       if (player && player.gender === 'M') {
@@ -702,36 +1096,41 @@
         categories = categories.filter(c => c !== 'Mujeres para Hombres');
       }
 
-      const chosenCategory = categories[Math.floor(Math.random() * categories.length)] || 'Bíblicos';
-      const questions = QUESTION_BANK[chosenCategory] || [];
-      if (!state.usedQuestions[chosenCategory]) {
-        state.usedQuestions[chosenCategory] = new Set();
+      const unusedPool = [];
+      categories.forEach(cat => {
+        const questions = QUESTION_BANK[cat] || [];
+        if (!state.usedQuestions[cat]) {
+          state.usedQuestions[cat] = new Set();
+        }
+        questions.forEach((item, idx) => {
+          if (!state.usedQuestions[cat].has(idx)) {
+            unusedPool.push({ category: cat, idx, item });
+          }
+        });
+      });
+
+      if (unusedPool.length === 0) {
+        return { category: 'Completado', item: null, exhausted: true };
       }
-      if (state.usedQuestions[chosenCategory].size >= questions.length) {
-        state.usedQuestions[chosenCategory].clear();
-      }
 
-      const availableIndices = questions
-        .map((_, i) => i)
-        .filter(i => !state.usedQuestions[chosenCategory].has(i));
+      const chosen = unusedPool[Math.floor(Math.random() * unusedPool.length)];
+      state.usedQuestions[chosen.category].add(chosen.idx);
 
-      const qIdx = availableIndices[Math.floor(Math.random() * availableIndices.length)] ?? 0;
-      state.usedQuestions[chosenCategory].add(qIdx);
-
-      return { category: chosenCategory, item: questions[qIdx] };
+      return { category: chosen.category, item: chosen.item, exhausted: false };
     }
 
-    // Prepara la siguiente pregunta y reinicia el cronómetro de 20 segundos
+    // Genera el siguiente turno y pregunta aleatoria sin repetir nombres ni preguntas
     function drawNextRandomQuestion() {
+      if (state.gameFinished) return;
       pauseTimer();
       hideStealBanner();
       state.isStealPhase = false;
       state.stealGender = null;
 
-      const player = pickRandomPlayer(null);
+      const player = pickRandomPlayer(null, true);
       state.activeTurnPlayerId = player ? player.id : null;
 
-      const { category, item } = pickQuestionForPlayer(player);
+      const { category, item, exhausted } = pickQuestionForPlayer(player);
       state.currentCategory = category;
       state.currentQuestion = item;
 
@@ -743,6 +1142,20 @@
       const revealBtn = document.getElementById('revealAnswerBtn');
       const actionsRow = document.getElementById('postRevealActions');
 
+      if (exhausted || !item) {
+        if (forBox) forBox.textContent = '¡Banco de preguntas completado!';
+        if (catBadge) catBadge.textContent = 'Sin repeticiones';
+        if (qText) qText.textContent = 'Ya salieron todas las preguntas disponibles sin repetir ni una sola.';
+        if (aBox) aBox.classList.add('hidden');
+        if (revealBtn) revealBtn.classList.add('hidden');
+        if (actionsRow) {
+          actionsRow.classList.add('hidden');
+          actionsRow.classList.remove('grid');
+        }
+        renderLivePlayers();
+        return;
+      }
+
       if (forBox) {
         forBox.textContent = player ? `Pregunta para ${player.name}` : 'Pregunta';
       }
@@ -750,10 +1163,10 @@
         catBadge.textContent = category;
       }
       if (qText) {
-        qText.textContent = item ? item.q : '';
+        qText.textContent = item.q;
       }
       if (aText) {
-        aText.textContent = item ? item.a : '';
+        aText.textContent = item.a;
       }
       if (aBox) {
         aBox.classList.add('hidden');
@@ -773,12 +1186,12 @@
       startTimer();
     }
 
-    // Activa la fase de robo para el género opuesto al agotarse los 20 segundos
+    // Activa el turno de robo de 5 segundos para el género opuesto
     function activateOppositeGenderSteal() {
       playSound('alarm');
       const currentPlayer = state.players.find(p => p.id === state.activeTurnPlayerId);
       const oppositeGender = currentPlayer && currentPlayer.gender === 'M' ? 'F' : 'M';
-      const stealCandidate = pickRandomPlayer(oppositeGender);
+      const stealCandidate = pickRandomPlayer(oppositeGender, false);
 
       state.isStealPhase = true;
       state.stealGender = oppositeGender;
@@ -797,7 +1210,7 @@
       showStealBanner(oppositeGender);
     }
 
-    // Selecciona una frase de un arreglo evitando repetir exactamente la anterior
+    // Elige una frase aleatoria evitando repetir la inmediata anterior
     function pickNonRepeatingPhrase(list, lastIndexKey) {
       if (!list || list.length === 0) return '';
       if (list.length === 1) return list[0];
@@ -809,7 +1222,7 @@
       return list[idx];
     }
 
-    // Muestra el cartel de robo durante 4.4s y luego inicia el conteo de 5s
+    // Muestra el cartel de robo durante 4.4s antes de arrancar los 5s
     function showStealBanner(gender) {
       clearTimeout(state.stealTimeout);
       const overlay = document.getElementById('stealBannerOverlay');
@@ -837,20 +1250,19 @@
       }, 4400);
     }
 
-    // Oculta el banner de robo
     function hideStealBanner() {
       clearTimeout(state.stealTimeout);
       const overlay = document.getElementById('stealBannerOverlay');
       if (overlay) overlay.classList.add('hidden');
     }
 
-    // Marca manualmente a un jugador como el jugador en turno activo
+    // Selecciona manualmente qué jugador recibe el punto al marcar Bien
     function selectActiveTurnPlayer(id) {
       state.activeTurnPlayerId = id;
       renderLivePlayers();
     }
 
-    // Muestra la respuesta oculta y habilita los botones Bien / Mal
+    // Revela la respuesta y muestra los botones Bien / Mal
     function revealAnswer() {
       pauseTimer();
       const aBox = document.getElementById('answerBox');
@@ -865,19 +1277,20 @@
       }
     }
 
-    // Procesa el resultado Bien o Mal y avanza a la siguiente pregunta
+    // Procesa el resultado Bien o Mal, dispara sonido/animación y avanza
     function handleAnswerResult(isCorrect) {
       pauseTimer();
       hideStealBanner();
 
       const activePlayer = state.players.find(p => p.id === state.activeTurnPlayerId);
       if (isCorrect) {
-        playSound('correct');
         if (activePlayer) {
           activePlayer.score += 1;
           saveToStorage();
           renderLivePlayers();
           triggerGenderCelebration(activePlayer.gender, activePlayer.name);
+        } else {
+          playSound('lion');
         }
       } else {
         playSound('wrong');
@@ -886,11 +1299,13 @@
 
       const delay = isCorrect && activePlayer ? 3500 : 2800;
       setTimeout(() => {
-        drawNextRandomQuestion();
+        if (!checkVictoryCondition()) {
+          drawNextRandomQuestion();
+        }
       }, delay);
     }
 
-    // Muestra el cartel rojo con una frase dominicana cuando la respuesta es incorrecta
+    // Muestra frase dominicana jocosa cuando fallan
     function triggerWrongMessage(playerName) {
       clearTimeout(state.wrongTimeout);
       const overlay = document.getElementById('wrongOverlay');
@@ -909,12 +1324,14 @@
       }, 2800);
     }
 
-    // Muestra la animación de celebración según el género del jugador que acertó
+    // Dispara la celebración visual y sonora (3.5s) según género
     function triggerGenderCelebration(gender, playerName) {
       clearTimeout(state.celebrationTimeout);
       const overlay = document.getElementById('celebrationOverlay');
       const maleBox = document.getElementById('maleCelebrationBox');
       const femaleBox = document.getElementById('femaleCelebrationBox');
+      const maleEmojiEl = document.getElementById('maleCelebrationEmoji');
+      const femaleEmojiEl = document.getElementById('femaleCelebrationEmoji');
       const maleTitleEl = document.getElementById('maleCelebrationTitle');
       const femaleTitleEl = document.getElementById('femaleCelebrationTitle');
       const maleNameEl = document.getElementById('maleCelebrationName');
@@ -923,15 +1340,23 @@
 
       overlay.classList.remove('hidden');
       if (gender === 'M') {
+        const effect = pickNonRepeatingPhrase(MALE_WIN_EFFECTS, 'lastMaleEffectIdx');
+        const extraMsg = pickNonRepeatingPhrase(MALE_WIN_MESSAGES, 'lastMaleWinIdx');
+        playSound(effect.animal);
         femaleBox.classList.add('hidden');
         maleBox.classList.remove('hidden');
-        if (maleTitleEl) maleTitleEl.textContent = pickNonRepeatingPhrase(MALE_WIN_MESSAGES, 'lastMaleWinIdx');
-        if (maleNameEl) maleNameEl.textContent = playerName || '¡Punto para los Hombres!';
+        if (maleEmojiEl) maleEmojiEl.textContent = effect.emoji;
+        if (maleTitleEl) maleTitleEl.textContent = effect.title;
+        if (maleNameEl) maleNameEl.textContent = `${playerName || 'Hombres'} • ${extraMsg}`;
       } else {
+        const effect = pickNonRepeatingPhrase(FEMALE_WIN_EFFECTS, 'lastFemaleEffectIdx');
+        const extraMsg = pickNonRepeatingPhrase(FEMALE_WIN_MESSAGES, 'lastFemaleWinIdx');
+        playSound(effect.animal);
         maleBox.classList.add('hidden');
         femaleBox.classList.remove('hidden');
-        if (femaleTitleEl) femaleTitleEl.textContent = pickNonRepeatingPhrase(FEMALE_WIN_MESSAGES, 'lastFemaleWinIdx');
-        if (femaleNameEl) femaleNameEl.textContent = playerName || '¡Punto para las Mujeres!';
+        if (femaleEmojiEl) femaleEmojiEl.textContent = effect.emoji;
+        if (femaleTitleEl) femaleTitleEl.textContent = effect.title;
+        if (femaleNameEl) femaleNameEl.textContent = `${playerName || 'Mujeres'} • ${extraMsg}`;
       }
 
       state.celebrationTimeout = setTimeout(() => {
@@ -941,7 +1366,7 @@
       }, 3500);
     }
 
-    // Inicia el intervalo de cuenta regresiva de 1 segundo
+    // Inicia el temporizador de 20s o 5s
     function startTimer() {
       pauseTimer();
       state.timerRunning = true;
@@ -967,7 +1392,6 @@
       }, 1000);
     }
 
-    // Detiene cualquier temporizador activo
     function pauseTimer() {
       state.timerRunning = false;
       if (state.timerInterval) {
@@ -976,7 +1400,6 @@
       }
     }
 
-    // Actualiza el texto y la barra visual del temporizador
     function updateTimerUI() {
       const display = document.getElementById('timerDisplay');
       const bar = document.getElementById('timerBar');
@@ -1002,16 +1425,17 @@
       }
     }
 
-    // Ajusta manualmente el puntaje (+1 / -1) de un jugador
+    // Ajuste manual de puntos (+1 / -1)
     function adjustScore(id, delta) {
       const player = state.players.find(p => p.id === id);
       if (!player) return;
       player.score = Math.max(0, player.score + delta);
       saveToStorage();
       renderLivePlayers();
+      checkVictoryCondition();
     }
 
-    // Renderiza marcadores por equipo y el listado ordenado de jugadores en vivo
+    // Renderiza el marcador en vivo de equipos y jugadores individuales
     function renderLivePlayers() {
       const grid = document.getElementById('livePlayersGrid');
       const countBadge = document.getElementById('livePlayersCount');
@@ -1074,7 +1498,17 @@
       }).join('');
     }
 
-    // Escapa caracteres HTML para evitar inyección en nombres mostrados
+    function restartWithSamePlayers() {
+      state.players.forEach(p => { p.score = 0; });
+      state.usedQuestions = {};
+      state.usedTurnPlayerIds = new Set();
+      state.gameFinished = false;
+      saveToStorage();
+      document.getElementById('victoryOverlay').classList.add('hidden');
+      renderLivePlayers();
+      drawNextRandomQuestion();
+    }
+
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, '&amp;')
@@ -1086,7 +1520,6 @@
 
     let deferredInstallPrompt = null;
 
-    // Configura ícono SVG, manifiesto PWA y Service Worker para instalación y uso offline
     function setupPWA() {
       try {
         const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
@@ -1158,7 +1591,6 @@
       }
     }
 
-    // Captura el evento de instalación del navegador para mostrar el botón "Instalar App"
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -1166,7 +1598,6 @@
       if (btn) btn.classList.remove('hidden');
     });
 
-    // Dispara el diálogo nativo de instalación de la aplicación
     async function promptInstallPWA() {
       if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
@@ -1176,7 +1607,6 @@
       if (btn) btn.classList.add('hidden');
     }
 
-    // Arranca la aplicación y la configuración PWA al cargar el DOM
     window.addEventListener('DOMContentLoaded', () => {
       initApp();
       setupPWA();
